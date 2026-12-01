@@ -252,8 +252,9 @@ rather than per command. Use the ``/wmx/axes/start_mov`` procedure
 above for stages 4A and 4B, and keyboard jogging afterwards.
 
 The key mappings are in :ref:`keyboard-jogging`. The quantities that matter
-for safety are below, as configured for the CR3A in
-``movensys_manipulator_moveit_config/config/dobot_cr3a/servo.yaml``.
+for safety are below, as configured for the CR3A and CR5A in
+``movensys_manipulator_moveit_config/config/<robot>/servo.yaml`` and in
+``keyboard_teleop``.
 
 .. list-table:: Jog speeds and steps
    :header-rows: 1
@@ -267,19 +268,28 @@ for safety are below, as configured for the CR3A in
      - One keypress requests full-scale jog velocity for that joint until the
        command times out.
    * - TWIST — linear
-     - ``scale.linear`` = 0.4 m/s
-     - Maximum commanded end-effector linear speed.
+     - ``scale.linear`` = 0.175 m/s
+     - Servo's smoothing filter lowers the real top speed, so the end effector
+       moves at most about **0.1 m/s**.
    * - TWIST — angular
-     - ``scale.rotational`` = 0.8 rad/s
-     - Maximum commanded end-effector angular speed.
+     - ``scale.rotational`` = 0.306 rad/s
+     - Same filter: the end effector turns at most about **0.175 rad/s**.
    * - POSE
-     - 0.01 m per keypress
-     - Each keypress shifts an **absolute** target by 10 mm. The target is
-       then streamed continuously at ~50 Hz, so the arm drives to it and holds
-       it.
+     - ``pose_step`` = 0.01 m per keypress
+     - Each keypress moves a goal 10 mm. The goal never gets more than
+       ``pose_max_lead`` = 0.01 m ahead of the target sent to Servo, so
+       holding a key down does not build up a long backlog.
+   * - POSE speed
+     - ``pose_speed`` = 0.08 m/s, ``pose_accel`` = 2.0 m/s²
+     - The target sent to Servo moves toward the goal with this speed and
+       acceleration, and slows down to stop on it. Reversing a key takes
+       effect at once.
    * - Command rate
      - ``publish_period`` = 0.025 s
-     - Servo emits a command roughly every 25 ms (~40 Hz).
+     - Servo emits a command roughly every 25 ms (~40 Hz). Each command holds
+       joint positions **and** velocities
+       (``publish_joint_velocities: true``), which the WMX side uses for
+       smooth motion.
 
 .. list-table:: Stopping behavior
    :header-rows: 1
@@ -297,9 +307,11 @@ for safety are below, as configured for the CR3A in
        0.05 rad (≈3°) per keypress, reduced by the smoothing filter. **Measure
        it on your robot** rather than relying on this estimate.
    * - POSE mode
-     - Does **not** time out. ``keyboard_teleop`` re-publishes the target
-       every 20 ms, so the arm keeps driving to the accumulated target and
-       holds position there until you move the target or stop the node.
+     - Does **not** time out. ``keyboard_teleop`` sends the target to Servo
+       all the time (``pose_rate`` = 500 Hz), so the arm drives to the goal and
+       holds it until you move the goal or stop the node. While a
+       ``move_group`` trajectory runs, POSE streaming pauses; afterwards the
+       target restarts from where the arm stopped.
    * - Joint-limit margin
      - ``joint_limit_margins`` = 0.1 rad. Servo slows as a joint approaches
        its URDF limit.
