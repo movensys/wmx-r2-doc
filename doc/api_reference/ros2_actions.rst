@@ -112,7 +112,9 @@ The server processes the trajectory as follows:
 
 1. **Goal acceptance** -- A goal is **rejected** if the node is not
    ``active``, if another goal is already running, or if its ``joint_names``
-   do not map cleanly onto ``joint_name``. Accepted goals run
+   do not map cleanly onto ``joint_name``. A new goal waits up to 200 ms for
+   the previous goal to finish before it is rejected. Goals are not queued
+   and do not replace a running goal. Accepted goals run
    ``ACCEPT_AND_EXECUTE``.
 
 2. **Thread dispatch** -- ``execute()`` runs on one execution thread that the
@@ -131,23 +133,29 @@ The server processes the trajectory as follows:
    structure with timestamps in milliseconds. ``dimensionCount`` and the
    ``axis[]`` array come from the ``joint_axes`` parameter.
 
-6. **Execution** -- ``AdvancedMotion::StartCSplinePos(0, ...)`` starts the
+6. **Wait for free axes** -- The server waits up to **1 s** until
+   ``joint_position_controller`` has closed its stream
+   (``/joint_position_controller/stream_active`` is ``false``) and every
+   axis is idle. Otherwise the goal is aborted with ``INVALID_GOAL`` and
+   nothing moves.
+
+7. **Execution** -- ``AdvancedMotion::StartCSplinePos(0, ...)`` starts the
    interpolated motion on buffer 0 across all joints at once. A WMX error
    aborts the goal with ``error_code`` set to the raw WMX code.
 
-7. **Wait, then poll** -- The server first waits out the planned duration of
+8. **Wait, then poll** -- The server first waits out the planned duration of
    the trajectory, taken from the last ``time_from_start``, then polls every
    10 ms until **both** ``motionComplete`` and ``inPos`` are set on every
    ``joint_axes`` entry. Because it waits out the planned duration, a goal
    cannot report success before the motion has had time to run.
 
-8. **Deadline** -- A goal that has not finished **10 s past** its planned
+9. **Deadline** -- A goal that has not finished **10 s past** its planned
    duration is stopped and aborted with ``GOAL_TOLERANCE_VIOLATED``.
 
-9. **Exit** -- On every exit path -- success, abort, or cancel -- the server
-   publishes ``execution_active: false`` and a zero-velocity ``JointJog`` on
-   ``/servo_node/delta_joint_cmds``, so MoveIt Servo does not resume with a
-   stale delta.
+10. **Exit** -- On every exit path -- success, abort, or cancel -- the server
+    publishes ``execution_active: false`` and a zero-velocity ``JointJog`` on
+    ``/servo_node/delta_joint_cmds``, so MoveIt Servo does not resume with a
+    stale delta.
 
 .. note::
 
@@ -166,8 +174,9 @@ Arbitration with MoveIt Servo
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 ``joint_trajectory_controller`` (planned motion) and
-``joint_position_controller`` (streamed servo motion) command the same axes,
-so they interlock over ``/moveit2_trajectory/execution_active``:
+``joint_position_controller`` (streamed servo motion) command the same axes.
+Planned motion has priority, and it waits until the servo stream has really
+let go of the axes:
 
 .. mermaid::
    :caption: Planned versus streamed motion
@@ -180,15 +189,17 @@ so they interlock over ``/moveit2_trajectory/execution_active``:
 
        MG->>JTC: FollowJointTrajectory goal
        JTC-->>JPC: execution_active = true (latched)
-       Note over JPC: drops every streamed trajectory while true
+       Note over JPC: stops its stream at once,<br/>ignores Servo while true
+       JPC-->>JTC: stream_active = false (latched)
+       JTC->>JTC: wait ≤ 1 s for stream closed + axes idle
        JTC->>JTC: StartCSplinePos, wait, poll
        JTC-->>MG: succeeded / aborted / canceled
        JTC-->>JPC: execution_active = false
        JTC-->>SV: zero JointJog on /servo_node/delta_joint_cmds
 
-The latch is one-directional: a servo motion already in flight is **not**
-preempted when a planned goal starts. Pause MoveIt Servo, or accept that the
-first goal wins the race, if both can be commanded at once.
+A servo motion in flight is **stopped at once**, not slowed down, when a
+planned goal starts. Pause MoveIt Servo before sending a planned goal if the
+arm is moving fast. See :ref:`controller-arbitration` for the topics.
 
 Example Usage
 ^^^^^^^^^^^^^^
