@@ -134,9 +134,10 @@ The server processes the trajectory as follows:
    ``axis[]`` array come from the ``joint_axes`` parameter.
 
 6. **Wait for free axes** -- The server waits up to **1 s** until
-   ``joint_position_controller`` has closed its stream
-   (``/joint_position_controller/stream_active`` is ``false``) and every
-   axis is idle. Otherwise the goal is aborted with ``INVALID_GOAL`` and
+   ``joint_position_controller`` and ``dynamic_trajectory_controller`` have
+   closed their streams (both ``/joint_position_controller/stream_active``
+   and ``/dynamic_trajectory_controller/stream_active`` are ``false``) and
+   every axis is idle. Otherwise the goal is aborted with ``INVALID_GOAL`` and
    nothing moves.
 
 7. **Execution** -- ``AdvancedMotion::StartCSplinePos(0, ...)`` starts the
@@ -170,13 +171,15 @@ The server processes the trajectory as follows:
    arrive. A goal already running sees the deactivation, stops the axes, and
    aborts; ``on_deactivate`` waits for it.
 
-Arbitration with MoveIt Servo
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Arbitration with the stream controllers
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-``joint_trajectory_controller`` (planned motion) and
-``joint_position_controller`` (streamed servo motion) command the same axes.
-Planned motion has priority, and it waits until the servo stream has really
-let go of the axes:
+``joint_trajectory_controller`` (planned motion), ``joint_position_controller``
+(MoveIt Servo stream) and ``dynamic_trajectory_controller`` (cuRoboV2
+replanned trajectory) command the same axes. Planned motion has priority, and
+it waits until the streams have really let go of the axes. The diagram shows
+the Servo stream; ``dynamic_trajectory_controller`` behaves the same way
+through ``/dynamic_trajectory_controller/stream_active``:
 
 .. mermaid::
    :caption: Planned versus streamed motion
@@ -197,9 +200,9 @@ let go of the axes:
        JTC-->>JPC: execution_active = false
        JTC-->>SV: zero JointJog on /servo_node/delta_joint_cmds
 
-A servo motion in flight is **stopped at once**, not slowed down, when a
-planned goal starts. Pause MoveIt Servo before sending a planned goal if the
-arm is moving fast. See :ref:`controller-arbitration` for the topics.
+A streamed motion in flight is **stopped at once**, not slowed down, when a
+planned goal starts. Pause MoveIt Servo or cuRoboV2 before sending a planned
+goal if the arm is moving fast. See :ref:`controller-arbitration` for the topics.
 
 Example Usage
 ^^^^^^^^^^^^^^

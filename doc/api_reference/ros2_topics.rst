@@ -35,11 +35,18 @@ Topic summary
    * - ``/moveit2_trajectory/execution_active``
      - pub / sub
      - ``std_msgs/msg/Bool``
-     - ``joint_trajectory_controller`` / ``joint_position_controller``
+     - ``joint_trajectory_controller`` / ``joint_position_controller``,
+       ``dynamic_trajectory_controller``
    * - ``/joint_position_controller/stream_active``
      - pub / sub
      - ``std_msgs/msg/Bool``
-     - ``joint_position_controller`` / ``joint_trajectory_controller``
+     - ``joint_position_controller`` / ``joint_trajectory_controller``,
+       ``dynamic_trajectory_controller``
+   * - ``/dynamic_trajectory_controller/stream_active``
+     - pub / sub
+     - ``std_msgs/msg/Bool``
+     - ``dynamic_trajectory_controller`` / ``joint_trajectory_controller``,
+       ``joint_position_controller``
    * - ``/servo_node/delta_joint_cmds``
      - pub
      - ``control_msgs/msg/JointJog``
@@ -48,6 +55,10 @@ Topic summary
      - sub
      - ``trajectory_msgs/msg/JointTrajectory``
      - ``joint_position_controller``
+   * - ``/dynamic_trajectory_controller/joint_trajectory``
+     - sub
+     - ``trajectory_msgs/msg/JointTrajectory``
+     - ``dynamic_trajectory_controller``
    * - ``/cmd_vel_safe``
      - sub
      - ``geometry_msgs/msg/TwistStamped``
@@ -89,8 +100,10 @@ Where the data flows
    flowchart LR
        MG["MoveIt2<br/>move_group"]
        SV["MoveIt Servo"]
+       CR["cuRoboV2 MPC"]
        JTC["joint_trajectory_controller"]
        JPC["joint_position_controller"]
+       DTC["dynamic_trajectory_controller"]
        JSB["joint_state_broadcaster"]
        WMX["WMX3 engine<br/>(EtherCAT)"]
        RSP["robot_state_publisher<br/>RViz, MoveIt"]
@@ -98,10 +111,13 @@ Where the data flows
 
        MG -->|"FollowJointTrajectory (action)"| JTC
        SV -->|"/…/joint_trajectory"| JPC
+       CR -->|"/dynamic_trajectory_controller/joint_trajectory"| DTC
        JTC -->|"StartCSplinePos"| WMX
        JPC -->|"cyclic buffer"| WMX
-       JTC -.->|"/moveit2_trajectory/execution_active"| JPC
-       JPC -.->|"/joint_position_controller/stream_active"| JTC
+       DTC -->|"cyclic buffer"| WMX
+       JTC -.->|"/moveit2_trajectory/execution_active"| JPC & DTC
+       JPC -.->|"/joint_position_controller/stream_active"| JTC & DTC
+       DTC -.->|"/dynamic_trajectory_controller/stream_active"| JTC & JPC
        JTC -.->|"/servo_node/delta_joint_cmds (zero)"| SV
        WMX -->|"encoder"| JSB
        JSB -->|"/joint_states"| RSP
@@ -238,26 +254,31 @@ between them is the following error.
 Controller arbitration topics
 -----------------------------
 
-``joint_trajectory_controller`` (planned motion) and
-``joint_position_controller`` (streamed servo motion) can command the same
-axes. Only one may move them at a time. They agree through two latched topics:
+``joint_trajectory_controller`` (planned motion),
+``joint_position_controller`` (streamed servo motion) and
+``dynamic_trajectory_controller`` (replanned cuRoboV2 trajectory) can command
+the same axes. Only one may move them at a time. They agree through three
+latched topics:
 
-- **Planned motion wins.** When a ``move_group`` goal starts,
-  ``joint_position_controller`` stops its stream at once.
+- **Planned motion wins.** When a ``move_group`` goal starts, both stream
+  controllers stop their stream at once.
+- **The two streams exclude each other.** Each stream controller ignores its
+  input while the other one's ``stream_active`` is ``true``, and stops its
+  own stream when the other one starts.
 - **The planned goal waits for the axes to be free.** Before it starts,
-  ``joint_trajectory_controller`` waits up to **1 s** until the stream is
+  ``joint_trajectory_controller`` waits up to **1 s** until both streams are
   closed and every axis is idle. If that does not happen, it aborts the goal
   with ``INVALID_GOAL`` and nothing moves.
-- **No motion starts on a busy axis.** ``joint_position_controller`` does not
-  open a stream while any axis is still moving. It tries again on the next
-  Servo message, so right after a planned goal the first few Servo messages
-  can be skipped.
+- **No motion starts on a busy axis.** A stream controller does not open a
+  stream while any axis is still moving. It tries again on the next message,
+  so right after a planned goal the first few messages can be skipped.
 
 .. code-block:: bash
 
    # See who owns the axes right now
    wros ros2 topic echo /moveit2_trajectory/execution_active --once
    wros ros2 topic echo /joint_position_controller/stream_active --once
+   wros ros2 topic echo /dynamic_trajectory_controller/stream_active --once
 
 /moveit2_trajectory/execution_active
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -273,11 +294,11 @@ axes. Only one may move them at a time. They agree through two latched topics:
    * - **Published by**
      - ``joint_trajectory_controller``
    * - **Subscribed by**
-     - ``joint_position_controller``
+     - ``joint_position_controller``, ``dynamic_trajectory_controller``
 
-``true`` while a planned goal runs. When it turns ``true``,
-``joint_position_controller`` stops an open stream right away (no smooth
-stop) and ignores every Servo message until it turns ``false`` again.
+``true`` while a planned goal runs. When it turns ``true``, both stream
+controllers stop an open stream right away (no smooth stop) and ignore every
+incoming message until it turns ``false`` again.
 
 /joint_position_controller/stream_active
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -292,11 +313,32 @@ stop) and ignores every Servo message until it turns ``false`` again.
    * - **Published by**
      - ``joint_position_controller``
    * - **Subscribed by**
-     - ``joint_trajectory_controller``
+     - ``joint_trajectory_controller``, ``dynamic_trajectory_controller``
 
 ``true`` while ``joint_position_controller`` owns the axes: from the moment
 it opens a stream until the stream has stopped and closed. A planned goal
-waits for ``false`` before it moves the arm.
+waits for ``false`` before it moves the arm, and
+``dynamic_trajectory_controller`` ignores its input until then.
+
+/dynamic_trajectory_controller/stream_active
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+   :widths: 28 72
+
+   * - **Type**
+     - ``std_msgs/msg/Bool``
+   * - **QoS**
+     - **transient_local**, depth 1 — latched
+   * - **Published by**
+     - ``dynamic_trajectory_controller``
+   * - **Subscribed by**
+     - ``joint_trajectory_controller``, ``joint_position_controller``
+
+``true`` while ``dynamic_trajectory_controller`` owns the axes. A planned goal
+waits for ``false`` before it moves the arm. When it turns ``true``,
+``joint_position_controller`` stops its stream and ignores Servo messages
+until it turns ``false``.
 
 /servo_node/delta_joint_cmds
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -340,6 +382,29 @@ when messages stop arriving. See
    ignores it and listens on ``/joint_position_topic/no_param``. Servo then
    moves nothing and no error is shown. Rename the key to
    ``joint_position_topic``.
+
+/dynamic_trajectory_controller/joint_trajectory
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+   :widths: 28 72
+
+   * - **Type**
+     - ``trajectory_msgs/msg/JointTrajectory``
+   * - **Parameter**
+     - ``joint_position_topic`` of ``dynamic_trajectory_controller``
+   * - **QoS**
+     - default, depth 10
+   * - **Producer**
+     - cuRoboV2 MPC (``curobo_node.py`` in ``movensys-manipulator``), 20 Hz
+
+The replanning path into ``dynamic_trajectory_controller``. **The whole
+trajectory is used**, and each message replaces the one running. Fill
+``positions``, ``velocities`` and ``time_from_start``, and stamp
+``header.stamp`` with the time of point 0 so the node can skip the part that
+already passed. See
+:ref:`dynamic_trajectory_controller <dynamic-trajectory-controller>` in
+:doc:`wmx_r2_package` for the parameters.
 
 Differential drive topics
 -------------------------

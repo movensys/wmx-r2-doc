@@ -287,8 +287,9 @@ These bypass the action server and drive the motors through
 .. important::
 
    They are **mutually exclusive with a running controller.** While
-   ``joint_trajectory_controller``, ``joint_position_controller``, or
-   ``differential_drive_controller`` is ``active``, every one of these except
+   ``joint_trajectory_controller``, ``joint_position_controller``,
+   ``dynamic_trajectory_controller``, or ``differential_drive_controller`` is
+   ``active``, every one of these except
    ``stop`` answers ``success: false``. If your planner drives the axes
    directly, do not also run the trajectory controller — either deactivate it
    through ``/wmx/lifecycle/set_node_state``, or drop it from

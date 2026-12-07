@@ -15,7 +15,7 @@ Three packages make up WMX R2:
      - Three messages and 28 services. Interfaces only — no
        nodes, and no dependency on the WMX3 SDK.
    * - :doc:`wmx_r2_package`
-     - The eleven nodes that talk to the WMX3 SDK, four launch files, and
+     - The twelve nodes that talk to the WMX3 SDK, four launch files, and
        the per-robot example configurations. :doc:`wmx_robot_option` covers
        the Robot Option node on its own page.
    * - :doc:`wmx_r2_control`
@@ -90,6 +90,9 @@ Interfaces by node
    * - ``joint_position_controller``
      - yes
      - Subscribes to the MoveIt Servo trajectory stream
+   * - ``dynamic_trajectory_controller``
+     - yes
+     - Subscribes to a replanned trajectory (cuRoboV2 MPC)
    * - ``gripper_controller``
      - yes
      - ``/wmx/set_gripper``

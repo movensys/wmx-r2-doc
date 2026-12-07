@@ -32,7 +32,7 @@ The diagram below shows how the three layers stack and which libraries and buses
            N3["wmx_core_motion_node"]
            N4["wmx_io_node"]
            N5["wmx_ethercat_node"]
-           N6["joint_state_broadcaster<br/>joint_trajectory_controller<br/>joint_position_controller<br/>gripper_controller<br/>differential_drive_controller"]
+           N6["joint_state_broadcaster<br/>joint_trajectory_controller<br/>joint_position_controller<br/>dynamic_trajectory_controller<br/>gripper_controller<br/>differential_drive_controller"]
        end
 
        subgraph L2["Layer 2: WMX API"]

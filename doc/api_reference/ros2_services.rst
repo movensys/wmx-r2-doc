@@ -470,7 +470,8 @@ Starting a new ``ros2 service call`` per refresh takes far longer than
        node name is accepted — the robot option stack lists
        ``wmx_robot_option_node``. A listed name that never appears on the
        graph is treated as active and blocks motion, so list only
-       controllers that are launched. ``wmx_r2_general_nodes_config.yaml``
+       controllers that are launched. The manipulator configs also list
+       ``dynamic_trajectory_controller``. ``wmx_r2_general_nodes_config.yaml``
        sets ``['']`` (none), because the general launch starts no
        controller; each robot config lists its own.
    * - ``controller_resync_period``

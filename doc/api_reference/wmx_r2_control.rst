@@ -135,8 +135,9 @@ Starts, in order:
 2. ``robot_state_publisher`` from ``urdf_file``
 3. ``ros2_control_node`` with ``controllers_file``
 4. the ``joint_state_broadcaster`` spawner (standard ``ros2_controllers``)
-5. ``joint_trajectory_controller``, ``joint_position_controller``, and —
-   with ``use_gripper:=true`` — ``gripper_controller``, all from
+5. ``joint_trajectory_controller``, ``joint_position_controller``,
+   ``dynamic_trajectory_controller``, and — with ``use_gripper:=true`` —
+   ``gripper_controller``, all from
    ``wmx_r2_package``
 6. a ``topic_tools`` relay for the Isaac Sim joint command mirror
 

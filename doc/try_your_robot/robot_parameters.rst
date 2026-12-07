@@ -231,9 +231,10 @@ Pair them; mixing a ``_deg`` or ``_rpm`` XML with a radian YAML is exactly the
 silent unit error described above.
 
 The conversion covers ``joint_state_broadcaster`` output and
-``differential_drive_controller``. ``joint_trajectory_controller`` and
-``joint_position_controller`` have no unit parameter, so the MoveIt2 stack must
-keep running on the 2π files.
+``differential_drive_controller``. ``joint_trajectory_controller``,
+``joint_position_controller`` and ``dynamic_trajectory_controller`` have no
+unit parameter, so the MoveIt2 and cuRoboV2 stacks must keep running on the 2π
+files.
 
 The numerator is the number of encoder counts in one full revolution of the
 **joint output**, which is the motor encoder resolution multiplied by the gear

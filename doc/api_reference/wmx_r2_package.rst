@@ -4,7 +4,7 @@ wmx_r2_package
 Overview
 --------
 
-``wmx_r2_package`` is where WMX R2 actually runs. It holds the eleven
+``wmx_r2_package`` is where WMX R2 actually runs. It holds the twelve
 nodes that talk to the WMX3 SDK, the four launch files that start them, and
 the per-robot example configurations.
 
@@ -37,6 +37,7 @@ destroyed at ``deactivate``, so an inactive node advertises nothing.
            JSB["joint_state_broadcaster"]
            JTC["joint_trajectory_controller"]
            JPC["joint_position_controller"]
+           DTC["dynamic_trajectory_controller"]
            GC["gripper_controller<br/><i>use_gripper:=true</i>"]
        end
 
@@ -52,7 +53,7 @@ destroyed at ``deactivate``, so an inactive node advertises nothing.
 
        ENG -->|engine status| LCM
        LCM -->|configure / activate| CM & IO & EC
-       LCM -->|configure / activate| JSB & JTC & JPC & GC
+       LCM -->|configure / activate| JSB & JTC & JPC & DTC & GC
        LCM -->|configure / activate| JSB2 & DDC
        LCM -->|configure / activate| JSB3 & RON
        SDK["WMX3 SDK  /opt/wmx3"]
@@ -63,6 +64,7 @@ destroyed at ``deactivate``, so an inactive node advertises nothing.
        JSB --> SDK
        JTC --> SDK
        JPC --> SDK
+       DTC --> SDK
        DDC --> SDK
        RON --> SDK
 
@@ -81,6 +83,7 @@ Package structure
    │   ├── joint_state_broadcaster.cpp        # encoder feedback
    │   ├── joint_trajectory_controller.cpp    # FollowJointTrajectory
    │   ├── joint_position_controller.cpp      # MoveIt Servo stream
+   │   ├── dynamic_trajectory_controller.cpp  # cuRoboV2 replanned trajectory
    │   ├── gripper_controller.cpp             # gripper output bit
    │   ├── differential_drive_controller.cpp  # diff-drive + odometry
    │   └── wmx_robot_option_node.cpp          # WMX3 Robot Option (kinematics)
@@ -530,6 +533,67 @@ stream is open or stopping, it publishes ``true`` on
    ``publish_joint_velocities: true`` in ``servo.yaml``. The shipped
    ``movensys-manipulator`` configs do this.
 
+.. _dynamic-trajectory-controller:
+
+dynamic_trajectory_controller
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Follows a trajectory that a planner replaces many times per second, such as
+the cuRoboV2 MPC in ``movensys-manipulator`` (a full ``JointTrajectory``
+every 50 ms). Unlike ``joint_position_controller``, it uses the **whole**
+trajectory, not only its last point. The node is separate from
+``joint_position_controller`` and shares no code with it, but streams to the
+axes the same way.
+
+How it works:
+
+- The node keeps the latest trajectory. Every ``slice_period`` (10 ms) it
+  samples the trajectory one segment ahead and queues that segment into a
+  WMX3 **cyclic buffer**, one position per engine cycle. Trajectory time
+  advances by the time actually queued, so the planned timing is kept.
+- A new message **replaces** the running trajectory at the next slice. The
+  new one starts from the last commanded state; points within one sample of
+  ``time_from_start = 0`` are dropped, since planners repeat the current
+  state there.
+- With a non-zero ``header.stamp``, the node starts the new trajectory at
+  ``now + lead_time - stamp`` on its time axis, so planning latency is not
+  played back. A stamp more than ``max_stamp_offset`` from the node's clock
+  is ignored with a warning. Run the planner and this node on the same clock
+  (``use_sim_time`` on both or neither).
+- ``max_velocity`` and ``max_acceleration`` limit the command, as in
+  ``joint_position_controller``.
+- After the last point the node holds the end position, lets the buffer
+  drain, and closes it. An empty message is ignored; the planner stops the
+  arm by sending its own deceleration trajectory.
+
+The node starts a stream only when every arm axis is **idle** in WMX. While a
+stream is open or stopping, it publishes ``true`` on
+``/dynamic_trajectory_controller/stream_active``. See
+:ref:`controller-arbitration`.
+
+It takes every ``joint_position_controller`` parameter except
+``publish_period``, plus:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 32 18 50
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - ``joint_position_topic``
+     - ``/joint_position_topic/no_param``
+     - Trajectory input from the planner. The shipped configs use
+       ``/dynamic_trajectory_controller/joint_trajectory``, cuRoboV2's
+       ``output_topic``.
+   * - ``slice_period``
+     - ``0.01``
+     - How often a new segment is queued, and its nominal length, in seconds
+   * - ``max_stamp_offset``
+     - ``1.0``
+     - A ``header.stamp`` further than this from the node's clock, in
+       seconds, is ignored
+
 gripper_controller
 ^^^^^^^^^^^^^^^^^^
 
@@ -662,8 +726,9 @@ Launch files
        ``wmx_core_motion_node``, ``wmx_io_node``, ``wmx_ethercat_node``
    * - ``wmx_r2_manipulator.launch.py``
      - the general nodes, plus ``joint_state_broadcaster``,
-       ``joint_trajectory_controller``, ``joint_position_controller``, and
-       ``gripper_controller`` when ``use_gripper:=true``
+       ``joint_trajectory_controller``, ``joint_position_controller``,
+       ``dynamic_trajectory_controller``, and ``gripper_controller`` when
+       ``use_gripper:=true``
    * - ``wmx_r2_differential.launch.py``
      - the general nodes, plus ``joint_state_broadcaster`` and
        ``differential_drive_controller``
@@ -856,6 +921,22 @@ cr3a_manipulator_config.yaml
        max_velocity: [2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
        max_acceleration: [2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
 
+   dynamic_trajectory_controller:
+     ros__parameters:
+       joint_axes: [0, 1, 2, 3, 4, 5]
+       joint_name: ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6"]
+       joint_position_topic: /dynamic_trajectory_controller/joint_trajectory
+       slice_period: 0.01
+       buffer_cycles: 2048
+       cycle_time: 0.001
+       sample_cycles: 1
+       lead_time: 0.025
+       stream_timeout: 0.1
+       stop_deceleration: 2.0
+       interpolation: cubic
+       max_velocity: [2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
+       max_acceleration: [2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
+
    gripper_controller:
      ros__parameters:
        wmx_gripper_topic: /wmx/set_gripper
@@ -873,6 +954,7 @@ cr3a_manipulator_config.yaml
        motion_controllers:
          - joint_trajectory_controller
          - joint_position_controller
+         - dynamic_trajectory_controller
 
    wmx_lifecycle_manager_node:
      ros__parameters:
@@ -883,6 +965,7 @@ cr3a_manipulator_config.yaml
          - joint_state_broadcaster
          - joint_trajectory_controller
          - joint_position_controller
+         - dynamic_trajectory_controller
          - gripper_controller
        discovery_period: 1.0
 
@@ -991,17 +1074,21 @@ What to change per robot
    :widths: 30 70
 
    * - Always per robot
-     - ``joint_axes`` and ``joint_name`` — identical lists across the three
+     - ``joint_axes`` and ``joint_name`` — identical lists across the four
        motion nodes — ``joint_feedback_rate``, and the WMX parameter XML
    * - Per gripper
      - ``gripper_address``, ``gripper_open_value`` / ``gripper_close_value``,
        ``gripper_joint_name``, ``wmx_gripper_topic``, ``pre_setup_io``
    * - Per planning stack
-     - ``joint_trajectory_action`` and ``joint_position_topic``, which must
-       match the MoveIt2 controller config and the Servo output topic
+     - ``joint_trajectory_action`` and ``joint_position_controller``'s
+       ``joint_position_topic``, which must match the MoveIt2 controller
+       config and the Servo output topic, and
+       ``dynamic_trajectory_controller``'s ``joint_position_topic``, which
+       must match cuRoboV2's ``output_topic``
    * - Usually defaults
-     - The ``joint_position_controller`` stream settings (``buffer_cycles``,
-       ``lead_time``, ``stream_timeout``, ``interpolation``), and the
+     - The stream settings of ``joint_position_controller`` and
+       ``dynamic_trajectory_controller`` (``buffer_cycles``, ``lead_time``,
+       ``stream_timeout``, ``interpolation``, ``slice_period``), and the
        simulator mirror topics. Set ``max_velocity`` and ``max_acceleration``
        per robot.
    * - Never

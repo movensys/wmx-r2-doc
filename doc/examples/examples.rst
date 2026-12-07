@@ -14,7 +14,7 @@ on the WMX R2 stack. They draw on four repositories:
      - Helper
    * - **Manipulator**
      - `movensys-manipulator <https://github.com/movensys/movensys-manipulator>`_
-     - Manipulator with MoveIt2 / Isaac cuMotion planning and
+     - Manipulator with MoveIt2 / Isaac cuMotion / cuRoboV2 planning and
        Nvblox / YOLO / AprilTag perception
      - ``mros``
    * - **Navigation**

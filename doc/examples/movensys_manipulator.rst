@@ -3,7 +3,7 @@ movensys-manipulator
 
 The manipulator scenarios come from the
 `movensys-manipulator <https://github.com/movensys/movensys-manipulator>`_
-repository: manipulator with MoveIt2 / Isaac cuMotion planning and
+repository: manipulator with MoveIt2 / Isaac cuMotion / cuRoboV2 planning and
 Nvblox / YOLO / AprilTag perception. Each scenario runs in Simulation, HIL, and
 Real modes.
 
@@ -22,4 +22,5 @@ repository, built on top of this manipulator stack.
    obstacle_avoidance
    yolo_pick_and_place
    apriltag_obstacle_avoidance
+   curobo_obstacle_avoidance
    robopoly_game

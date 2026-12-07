@@ -119,6 +119,10 @@ Available Interfaces
      - ``std_msgs/msg/Bool``
      - On change
      - Latched: true while MoveIt Servo is moving the arm
+   * - ``/dynamic_trajectory_controller/stream_active``
+     - ``std_msgs/msg/Bool``
+     - On change
+     - Latched: true while cuRoboV2 is moving the arm
 
 For complete field-level documentation, see :doc:`../api_reference/ros2_actions`,
 :doc:`../api_reference/ros2_services`, and :doc:`../api_reference/ros2_topics`.

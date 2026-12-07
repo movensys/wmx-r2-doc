@@ -124,6 +124,7 @@ Expected:
    wmx_r2_message
    wmx_r2_package
    wmx_r2_package differential_drive_controller
+   wmx_r2_package dynamic_trajectory_controller
    wmx_r2_package gripper_controller
    wmx_r2_package joint_position_controller
    wmx_r2_package joint_state_broadcaster
