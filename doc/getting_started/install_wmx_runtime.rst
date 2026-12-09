@@ -264,6 +264,11 @@ a NIC-driver DLL. Pick the driver that matches your transport:
    * - ``ndd_vnw.so``
      - Virtual network (no hardware)
      - None
+   * - ``rt_igb.ko`` / ``rt_igc.ko``
+     - Dedicated real-time kernel driver for Intel ``igb`` (e.g. i210) /
+       ``igc`` (e.g. i225, i226) NICs
+     - Driver built for the exact kernel and NIC of the target PC
+       (**requires MOVENSYS support**)
 
 Set the driver configuration of the real-time network device (``[rtnd0]`` for the first device) in
 ``/opt/wmx3/platform/ethercat/PrtTcpip.ini``. The ``UseNicDrvDll`` key selects
@@ -360,6 +365,36 @@ the driver; each driver reads its own keys from the same section.
          [rtnd0]
          UseNicDrvDll=ndd_vnw.so
          numofslaves=1           ; number of virtual slaves (0 = empty network)
+
+   .. tab-item:: dedicated (rt_igb / rt_igc)
+
+      .. important:: **The dedicated NIC driver requires MOVENSYS support.**
+
+         ``rt_igb.ko`` and ``rt_igc.ko`` are kernel modules. They must be built
+         for the exact kernel version and NIC model of your PC, so they are
+         not shipped ready to use. Contact MOVENSYS to have the driver built
+         and set up for your PC. Once it works on one PC, the same driver can
+         be copied to other PCs of the same model running the same kernel.
+         The universal drivers above (``sock_raw``, ``af_xdp``, ``dpdk``) need
+         no such support.
+
+      After MOVENSYS has installed the driver, connect the EtherCAT cable to
+      the EtherCAT port and find the PCI address of its Ethernet controller:
+
+      .. code-block:: bash
+
+         lspci | grep -i ethernet
+
+      For example, ``02:00.0 Ethernet controller`` on x86, or
+      ``0008:01:00.0 Ethernet controller`` on arm64.
+
+      Put that address as ``Location`` in
+      ``/opt/wmx3/platform/ethercat/PrtTcpip.ini``:
+
+      .. code-block:: ini
+
+         Location=2;1;0          ; x86 example   (02:00.0)
+         Location=8;1;0;0        ; arm64 example (0008:01:00.0)
 
 6. Test the WMX runtime
 ---------------------------
