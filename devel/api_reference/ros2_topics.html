@@ -415,7 +415,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Nov 18, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 14, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -808,37 +808,42 @@ trajectory or velocity streams coming in.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">std_msgs/msg/Bool</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code> / <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/servo_node/delta_joint_cmds</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/joint_position_controller/stream_active</span></code></p></td>
+<td><p>pub / sub</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">std_msgs/msg/Bool</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> / <code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/servo_node/delta_joint_cmds</span></code></p></td>
 <td><p>pub</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">control_msgs/msg/JointJog</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/movensys_manipulator_arm_controller/joint_trajectory</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/movensys_manipulator_arm_controller/joint_trajectory</span></code></p></td>
 <td><p>sub</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">trajectory_msgs/msg/JointTrajectory</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/cmd_vel_safe</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/cmd_vel_safe</span></code></p></td>
 <td><p>sub</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">geometry_msgs/msg/TwistStamped</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">differential_drive_controller</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/odom_enc</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/odom_enc</span></code></p></td>
 <td><p>pub</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">nav_msgs/msg/Odometry</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">differential_drive_controller</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/omega_enc</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/omega_enc</span></code></p></td>
 <td><p>pub</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">sensor_msgs/msg/JointState</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">differential_drive_controller</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/omega_cmd</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/omega_cmd</span></code></p></td>
 <td><p>pub</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">sensor_msgs/msg/JointState</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">differential_drive_controller</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/wmx/robot/status</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/wmx/robot/status</span></code></p></td>
 <td><p>pub</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">wmx_r2_message/msg/RobotStatus</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">wmx_robot_option_node</span></code></p></td>
@@ -874,8 +879,9 @@ lifecycle node publishes and subscribes nothing.</p>
     MG --&gt;|&quot;FollowJointTrajectory (action)&quot;| JTC
     SV --&gt;|&quot;/…/joint_trajectory&quot;| JPC
     JTC --&gt;|&quot;StartCSplinePos&quot;| WMX
-    JPC --&gt;|&quot;StartLinearIntplPos&quot;| WMX
+    JPC --&gt;|&quot;cyclic buffer&quot;| WMX
     JTC -.-&gt;|&quot;/moveit2_trajectory/execution_active&quot;| JPC
+    JPC -.-&gt;|&quot;/joint_position_controller/stream_active&quot;| JTC
     JTC -.-&gt;|&quot;/servo_node/delta_joint_cmds (zero)&quot;| SV
     WMX --&gt;|&quot;encoder&quot;| JSB
     JSB --&gt;|&quot;/joint_states&quot;| RSP
@@ -1029,10 +1035,27 @@ wros<span class="w"> </span>ros2<span class="w"> </span>topic<span class="w"> </
 </section>
 </section>
 <section id="controller-arbitration-topics">
-<h2>Controller arbitration topics<a class="headerlink" href="#controller-arbitration-topics" title="Link to this heading">#</a></h2>
+<span id="controller-arbitration"></span><h2>Controller arbitration topics<a class="headerlink" href="#controller-arbitration-topics" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code> (planned motion) and
 <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> (streamed servo motion) can command the same
-axes, so they interlock over two topics.</p>
+axes. Only one may move them at a time. They agree through two latched topics:</p>
+<ul class="simple">
+<li><p><strong>Planned motion wins.</strong> When a <code class="docutils literal notranslate"><span class="pre">move_group</span></code> goal starts,
+<code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> stops its stream at once.</p></li>
+<li><p><strong>The planned goal waits for the axes to be free.</strong> Before it starts,
+<code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code> waits up to <strong>1 s</strong> until the stream is
+closed and every axis is idle. If that does not happen, it aborts the goal
+with <code class="docutils literal notranslate"><span class="pre">INVALID_GOAL</span></code> and nothing moves.</p></li>
+<li><p><strong>No motion starts on a busy axis.</strong> <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> does not
+open a stream while any axis is still moving. It tries again on the next
+Servo message, so right after a planned goal the first few Servo messages
+can be skipped.</p></li>
+</ul>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># See who owns the axes right now</span>
+wros<span class="w"> </span>ros2<span class="w"> </span>topic<span class="w"> </span><span class="nb">echo</span><span class="w"> </span>/moveit2_trajectory/execution_active<span class="w"> </span>--once
+wros<span class="w"> </span>ros2<span class="w"> </span>topic<span class="w"> </span><span class="nb">echo</span><span class="w"> </span>/joint_position_controller/stream_active<span class="w"> </span>--once
+</pre></div>
+</div>
 <section id="moveit2-trajectory-execution-active">
 <h3>/moveit2_trajectory/execution_active<a class="headerlink" href="#moveit2-trajectory-execution-active" title="Link to this heading">#</a></h3>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -1057,11 +1080,36 @@ late still sees the current value</p></td>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">true</span></code> for the duration of a planned goal. While it holds,
-<code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> drops every incoming streamed trajectory.</p>
-<p>The latch is one-directional: a servo motion already in flight is <strong>not</strong>
-preempted when a planned goal starts. Pause MoveIt Servo, or accept that the
-first goal wins the race, if both can be commanded at once.</p>
+<p><code class="docutils literal notranslate"><span class="pre">true</span></code> while a planned goal runs. When it turns <code class="docutils literal notranslate"><span class="pre">true</span></code>,
+<code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> stops an open stream right away (no smooth
+stop) and ignores every Servo message until it turns <code class="docutils literal notranslate"><span class="pre">false</span></code> again.</p>
+</section>
+<section id="joint-position-controller-stream-active">
+<h3>/joint_position_controller/stream_active<a class="headerlink" href="#joint-position-controller-stream-active" title="Link to this heading">#</a></h3>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 28.0%" />
+<col style="width: 72.0%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>Type</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">std_msgs/msg/Bool</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>QoS</strong></p></td>
+<td><p><strong>transient_local</strong>, depth 1 — latched</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Published by</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Subscribed by</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">true</span></code> while <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> owns the axes: from the moment
+it opens a stream until the stream has stopped and closed. A planned goal
+waits for <code class="docutils literal notranslate"><span class="pre">false</span></code> before it moves the arm.</p>
 </section>
 <section id="servo-node-delta-joint-cmds">
 <h3>/servo_node/delta_joint_cmds<a class="headerlink" href="#servo-node-delta-joint-cmds" title="Link to this heading">#</a></h3>
@@ -1085,25 +1133,31 @@ resume with a stale delta. The name is hard-coded, not a parameter.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">trajectory_msgs/msg/JointTrajectory</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Parameter</strong></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">joint_trajectory_topic</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">joint_position_topic</span></code> (<code class="docutils literal notranslate"><span class="pre">joint_trajectory_topic</span></code> in older
+releases)</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>QoS</strong></p></td>
-<td><p>default, depth 1</p></td>
+<td><p>default, depth 10</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The streaming path from MoveIt Servo into
-<code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code>. <strong>Only the last point of each message is
-used</strong> — this is a streaming target, not a queued trajectory.</p>
-<p>Per axis the node computes <code class="docutils literal notranslate"><span class="pre">velocity</span> <span class="pre">=</span> <span class="pre">|target</span> <span class="pre">−</span> <span class="pre">posCmd|</span> <span class="pre">/</span> <span class="pre">dt</span></code> and
-<code class="docutils literal notranslate"><span class="pre">acc</span> <span class="pre">=</span> <span class="pre">dec</span> <span class="pre">=</span> <span class="pre">velocity</span> <span class="pre">/</span> <span class="pre">(accel_ratio</span> <span class="pre">·</span> <span class="pre">dt)</span></code>, where <code class="docutils literal notranslate"><span class="pre">dt</span></code> is the point’s
-<code class="docutils literal notranslate"><span class="pre">time_from_start</span></code>. Because each axis gets its own velocity for a shared
-<code class="docutils literal notranslate"><span class="pre">dt</span></code>, <code class="docutils literal notranslate"><span class="pre">StartLinearIntplPos</span></code> makes every axis arrive at the same instant.</p>
-<p>The step is measured against the <strong>commanded</strong> position, not the encoder, so
-following error does not feed back into the next command. Messages whose
-largest per-axis step is below <code class="docutils literal notranslate"><span class="pre">min_step</span></code> are dropped, which keeps servo
-jitter from restarting an interpolation every cycle.</p>
+<p>The streaming path from MoveIt Servo into <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code>.
+<strong>Only the last point of each message is used</strong> — this is a target to follow,
+not a trajectory to queue.</p>
+<p>Each message becomes a 25 ms segment that the node writes into a WMX3 cyclic
+buffer, one position per engine cycle. The node keeps a small amount of motion
+queued ahead, limits speed and acceleration per joint, and adds a smooth stop
+when messages stop arriving. See
+<a class="reference internal" href="wmx_r2_package.html#joint-position-controller"><span class="std std-ref">joint_position_controller</span></a> in
+<a class="reference internal" href="wmx_r2_package.html"><span class="doc">wmx_r2_package</span></a> for the parameters.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>If your YAML still uses the old name <code class="docutils literal notranslate"><span class="pre">joint_trajectory_topic</span></code>, the node
+ignores it and listens on <code class="docutils literal notranslate"><span class="pre">/joint_position_topic/no_param</span></code>. Servo then
+moves nothing and no error is shown. Rename the key to
+<code class="docutils literal notranslate"><span class="pre">joint_position_topic</span></code>.</p>
+</div>
 </section>
 </section>
 <section id="differential-drive-topics">
@@ -1281,7 +1335,7 @@ else:</p>
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Nov 18, 2026</p>
+      <p>Last updated: Dec 14, 2026</p>
     
   </div>
   <div class="movensys-footer__links">

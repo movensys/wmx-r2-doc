@@ -415,7 +415,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Nov 18, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 14, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -778,7 +778,7 @@ changes the files you pass, not the code.</p>
 (lifecycle) node.</strong> They start <code class="docutils literal notranslate"><span class="pre">unconfigured</span></code> and attach to the WMX device
 only at <code class="docutils literal notranslate"><span class="pre">configure</span></code>. Their ROS interfaces are created at <code class="docutils literal notranslate"><span class="pre">activate</span></code> and
 destroyed at <code class="docutils literal notranslate"><span class="pre">deactivate</span></code>, so an inactive node advertises nothing.</p>
-<figure class="align-default" id="id2">
+<figure class="align-default" id="id3">
 <pre  class="mermaid">
         flowchart TB
     subgraph GEN[&quot;wmx_r2_general_nodes.launch.py&quot;]
@@ -822,7 +822,7 @@ destroyed at <code class="docutils literal notranslate"><span class="pre">deacti
     DDC --&gt; SDK
     RON --&gt; SDK
     </pre><figcaption>
-<p><span class="caption-text">wmx_r2_package node layout</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
+<p><span class="caption-text">wmx_r2_package node layout</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 </section>
@@ -960,7 +960,7 @@ handles are dead, and brought up again when the engine returns.</p>
 lifecycle <code class="docutils literal notranslate"><span class="pre">joint_state_publisher</span></code>, a Nav2 node, one of your own — is driven
 the same way. Order it with the manager’s <code class="docutils literal notranslate"><span class="pre">managed_nodes</span></code> parameter, or
 drive nodes by hand through <code class="docutils literal notranslate"><span class="pre">/wmx/lifecycle/set_node_state</span></code>.</p>
-<figure class="align-default" id="id3">
+<figure class="align-default" id="id4">
 <pre  class="mermaid">
         stateDiagram-v2
     direction LR
@@ -991,11 +991,11 @@ drive nodes by hand through <code class="docutils literal notranslate"><span cla
         that answers.
     end note
     </pre><figcaption>
-<p><span class="caption-text">What each lifecycle state means for a WMX node</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
+<p><span class="caption-text">What each lifecycle state means for a WMX node</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
-<div class="pst-scrollable-table-container"><table class="table" id="id4">
-<caption><span class="caption-text">What drives the transitions</span><a class="headerlink" href="#id4" title="Link to this table">#</a></caption>
+<div class="pst-scrollable-table-container"><table class="table" id="id5">
+<caption><span class="caption-text">What drives the transitions</span><a class="headerlink" href="#id5" title="Link to this table">#</a></caption>
 <colgroup>
 <col style="width: 30.0%" />
 <col style="width: 70.0%" />
@@ -1271,10 +1271,26 @@ C-spline. See <a class="reference internal" href="ros2_actions.html"><span class
 </div>
 </section>
 <section id="joint-position-controller">
-<h3>joint_position_controller<a class="headerlink" href="#joint-position-controller" title="Link to this heading">#</a></h3>
-<p>Follows MoveIt Servo’s streamed <code class="docutils literal notranslate"><span class="pre">JointTrajectory</span></code> using WMX3 linear
-interpolation, so every axis arrives at the same instant. Only the last point
-of each message is used.</p>
+<span id="id1"></span><h3>joint_position_controller<a class="headerlink" href="#joint-position-controller" title="Link to this heading">#</a></h3>
+<p>Follows MoveIt Servo’s streamed <code class="docutils literal notranslate"><span class="pre">JointTrajectory</span></code>. Only the last point of
+each message is used.</p>
+<p>How it works:</p>
+<ul class="simple">
+<li><p>The first message opens a WMX3 <strong>cyclic buffer</strong> on all arm axes. The node
+then fills the buffer with one position per engine cycle (1 ms), so the
+motion is smooth between Servo messages.</p></li>
+<li><p>Each Servo message becomes one short segment of <code class="docutils literal notranslate"><span class="pre">publish_period</span></code>
+(25 ms). The node keeps about <code class="docutils literal notranslate"><span class="pre">lead_time</span></code> of motion queued ahead, so a
+late Servo message does not make the arm stop and start.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">max_velocity</span></code> and <code class="docutils literal notranslate"><span class="pre">max_acceleration</span></code> limit the command. Inside the
+limits, Servo’s motion passes through unchanged.</p></li>
+<li><p>If no message arrives for <code class="docutils literal notranslate"><span class="pre">stream_timeout</span></code>, the node adds a smooth stop,
+waits until the buffer is empty, and closes it.</p></li>
+</ul>
+<p>The node starts a stream only when every arm axis is <strong>idle</strong> in WMX. While a
+stream is open or stopping, it publishes <code class="docutils literal notranslate"><span class="pre">true</span></code> on
+<code class="docutils literal notranslate"><span class="pre">/joint_position_controller/stream_active</span></code>. See
+<a class="reference internal" href="ros2_topics.html#controller-arbitration"><span class="std std-ref">Controller arbitration topics</span></a>.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
 <col style="width: 32.0%" />
@@ -1296,24 +1312,62 @@ of each message is used.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">[j1..j6]</span></code></p></td>
 <td><p>Name-to-axis map for incoming <code class="docutils literal notranslate"><span class="pre">joint_names</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">joint_trajectory_topic</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">/joint_trajectory_topic/no_param</span></code></p></td>
-<td><p>Streamed trajectory input from MoveIt Servo</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">joint_position_topic</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/joint_position_topic/no_param</span></code></p></td>
+<td><p>Streamed trajectory input from MoveIt Servo. Was called
+<code class="docutils literal notranslate"><span class="pre">joint_trajectory_topic</span></code> in older releases.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">default_velocity</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">buffer_cycles</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">2048</span></code></p></td>
+<td><p>Size of the cyclic buffer, in commands</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cycle_time</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0.001</span></code></p></td>
+<td><p>Engine cycle in seconds. Used only if the engine does not report one.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sample_cycles</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p>Engine cycles per queued command</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">publish_period</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0.025</span></code></p></td>
+<td><p>Length of one segment in seconds. Set it to Servo’s <code class="docutils literal notranslate"><span class="pre">publish_period</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">lead_time</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0.025</span></code></p></td>
+<td><p>How much motion, in seconds, the node keeps queued ahead</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">stream_timeout</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0.1</span></code></p></td>
-<td><p>Velocity used when <code class="docutils literal notranslate"><span class="pre">time_from_start</span></code> is 0; deployments use <code class="docutils literal notranslate"><span class="pre">0.5</span></code></p></td>
+<td><p>No new message for this long stops the stream, in seconds</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">accel_ratio</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">0.5</span></code></p></td>
-<td><p>Fraction of the step spent accelerating; deployments use <code class="docutils literal notranslate"><span class="pre">0.3</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">stop_deceleration</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">2.0</span></code></p></td>
+<td><p>Deceleration of the stop at the end of a stream, rad/s²</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">min_step</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">0.1</span></code></p></td>
-<td><p>Deadband against the <em>commanded</em> position; deployments use <code class="docutils literal notranslate"><span class="pre">0.001</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">interpolation</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cubic</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cubic</span></code> (position and velocity), <code class="docutils literal notranslate"><span class="pre">quintic</span></code> (also acceleration) or
+<code class="docutils literal notranslate"><span class="pre">linear</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">max_velocity</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[2.0]</span></code></p></td>
+<td><p>Speed limit per joint, rad/s. One value applies to all joints. <code class="docutils literal notranslate"><span class="pre">0</span></code>
+turns the limit off.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_acceleration</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[2.0]</span></code></p></td>
+<td><p>Acceleration limit per joint, rad/s². One value applies to all joints.
+<code class="docutils literal notranslate"><span class="pre">0</span></code> turns the limit off.</p></td>
 </tr>
 </tbody>
 </table>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p><code class="docutils literal notranslate"><span class="pre">cubic</span></code> uses the joint velocities in Servo’s output, so set
+<code class="docutils literal notranslate"><span class="pre">publish_joint_velocities:</span> <span class="pre">true</span></code> in <code class="docutils literal notranslate"><span class="pre">servo.yaml</span></code>. The shipped
+<code class="docutils literal notranslate"><span class="pre">movensys-manipulator</span></code> configs do this.</p>
 </div>
 </section>
 <section id="gripper-controller">
@@ -1363,8 +1417,8 @@ changes nothing. Edit the YAML and restart.</p>
 </section>
 <section id="differential-drive-controller">
 <h2>Differential drive controller<a class="headerlink" href="#differential-drive-controller" title="Link to this heading">#</a></h2>
-<section id="id1">
-<h3>differential_drive_controller<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
+<section id="id2">
+<h3>differential_drive_controller<a class="headerlink" href="#id2" title="Link to this heading">#</a></h3>
 <p><em>Lifecycle.</em> Drives two EtherCAT wheel axes with CoreMotion <code class="docutils literal notranslate"><span class="pre">StartVel</span></code> and
 exposes the autonomy contract: <code class="docutils literal notranslate"><span class="pre">/cmd_vel_safe</span></code> in, <code class="docutils literal notranslate"><span class="pre">/odom_enc</span></code> and the
 wheel-velocity topics out. See <a class="reference internal" href="ros2_topics.html"><span class="doc">ROS2 Topics</span></a>.</p>
@@ -1694,10 +1748,17 @@ not use. See <a class="reference internal" href="../try_your_robot/robot_paramet
 <span class="w">  </span><span class="nt">ros__parameters</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">joint_axes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">joint_name</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"joint1"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint2"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint3"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint4"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint5"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint6"</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">joint_trajectory_topic</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/movensys_manipulator_arm_controller/joint_trajectory</span>
-<span class="w">    </span><span class="nt">accel_ratio</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span>
-<span class="w">    </span><span class="nt">default_velocity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.5</span>
-<span class="w">    </span><span class="nt">min_step</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.001</span>
+<span class="w">    </span><span class="nt">joint_position_topic</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/movensys_manipulator_arm_controller/joint_trajectory</span>
+<span class="w">    </span><span class="nt">buffer_cycles</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2048</span>
+<span class="w">    </span><span class="nt">cycle_time</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.001</span>
+<span class="w">    </span><span class="nt">sample_cycles</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="w">    </span><span class="nt">publish_period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.025</span>
+<span class="w">    </span><span class="nt">lead_time</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.025</span>
+<span class="w">    </span><span class="nt">stream_timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.1</span>
+<span class="w">    </span><span class="nt">stop_deceleration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2.0</span>
+<span class="w">    </span><span class="nt">interpolation</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cubic</span>
+<span class="w">    </span><span class="nt">max_velocity</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">2.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.0</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">max_acceleration</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">2.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2.0</span><span class="p p-Indicator">]</span>
 
 <span class="nt">gripper_controller</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">ros__parameters</span><span class="p">:</span>
@@ -1842,12 +1903,14 @@ motion nodes — <code class="docutils literal notranslate"><span class="pre">jo
 <code class="docutils literal notranslate"><span class="pre">gripper_joint_name</span></code>, <code class="docutils literal notranslate"><span class="pre">wmx_gripper_topic</span></code>, <code class="docutils literal notranslate"><span class="pre">pre_setup_io</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Per planning stack</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">joint_trajectory_action</span></code> and <code class="docutils literal notranslate"><span class="pre">joint_trajectory_topic</span></code>, which must
+<td><p><code class="docutils literal notranslate"><span class="pre">joint_trajectory_action</span></code> and <code class="docutils literal notranslate"><span class="pre">joint_position_topic</span></code>, which must
 match the MoveIt2 controller config and the Servo output topic</p></td>
 </tr>
 <tr class="row-even"><td><p>Usually defaults</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">accel_ratio</span></code>, <code class="docutils literal notranslate"><span class="pre">default_velocity</span></code>, <code class="docutils literal notranslate"><span class="pre">min_step</span></code>, and the simulator
-mirror topics</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> stream settings (<code class="docutils literal notranslate"><span class="pre">buffer_cycles</span></code>,
+<code class="docutils literal notranslate"><span class="pre">lead_time</span></code>, <code class="docutils literal notranslate"><span class="pre">stream_timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">interpolation</span></code>), and the
+simulator mirror topics. Set <code class="docutils literal notranslate"><span class="pre">max_velocity</span></code> and <code class="docutils literal notranslate"><span class="pre">max_acceleration</span></code>
+per robot.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Never</p></td>
 <td><p>The 1000-point spline buffer size, the arbitration topics, the
@@ -1945,7 +2008,7 @@ does not need the SDK and can be built anywhere.</p>
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Nov 18, 2026</p>
+      <p>Last updated: Dec 14, 2026</p>
     
   </div>
   <div class="movensys-footer__links">

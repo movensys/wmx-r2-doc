@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Nov 18, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 14, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -675,8 +675,9 @@ end effector rather than one axis, and its speeds are set in <code class="docuti
 rather than per command. Use the <code class="docutils literal notranslate"><span class="pre">/wmx/axes/start_mov</span></code> procedure
 above for stages 4A and 4B, and keyboard jogging afterwards.</p>
 <p>The key mappings are in <a class="reference internal" href="../examples/trajectory_planning.html#keyboard-jogging"><span class="std std-ref">Keyboard Jogging</span></a>. The quantities that matter
-for safety are below, as configured for the CR3A in
-<code class="docutils literal notranslate"><span class="pre">movensys_manipulator_moveit_config/config/dobot_cr3a/servo.yaml</span></code>.</p>
+for safety are below, as configured for the CR3A and CR5A in
+<code class="docutils literal notranslate"><span class="pre">movensys_manipulator_moveit_config/config/&lt;robot&gt;/servo.yaml</span></code> and in
+<code class="docutils literal notranslate"><span class="pre">keyboard_teleop</span></code>.</p>
 <div class="pst-scrollable-table-container"><table class="table" id="id2">
 <caption><span class="caption-text">Jog speeds and steps</span><a class="headerlink" href="#id2" title="Link to this table">#</a></caption>
 <colgroup>
@@ -697,22 +698,32 @@ for safety are below, as configured for the CR3A in
 command times out.</p></td>
 </tr>
 <tr class="row-odd"><td><p>TWIST — linear</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">scale.linear</span></code> = 0.4 m/s</p></td>
-<td><p>Maximum commanded end-effector linear speed.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">scale.linear</span></code> = 0.175 m/s</p></td>
+<td><p>Servo’s smoothing filter lowers the real top speed, so the end effector
+moves at most about <strong>0.1 m/s</strong>.</p></td>
 </tr>
 <tr class="row-even"><td><p>TWIST — angular</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">scale.rotational</span></code> = 0.8 rad/s</p></td>
-<td><p>Maximum commanded end-effector angular speed.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">scale.rotational</span></code> = 0.306 rad/s</p></td>
+<td><p>Same filter: the end effector turns at most about <strong>0.175 rad/s</strong>.</p></td>
 </tr>
 <tr class="row-odd"><td><p>POSE</p></td>
-<td><p>0.01 m per keypress</p></td>
-<td><p>Each keypress shifts an <strong>absolute</strong> target by 10 mm. The target is
-then streamed continuously at ~50 Hz, so the arm drives to it and holds
-it.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pose_step</span></code> = 0.01 m per keypress</p></td>
+<td><p>Each keypress moves a goal 10 mm. The goal never gets more than
+<code class="docutils literal notranslate"><span class="pre">pose_max_lead</span></code> = 0.01 m ahead of the target sent to Servo, so
+holding a key down does not build up a long backlog.</p></td>
 </tr>
-<tr class="row-even"><td><p>Command rate</p></td>
+<tr class="row-even"><td><p>POSE speed</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pose_speed</span></code> = 0.08 m/s, <code class="docutils literal notranslate"><span class="pre">pose_accel</span></code> = 2.0 m/s²</p></td>
+<td><p>The target sent to Servo moves toward the goal with this speed and
+acceleration, and slows down to stop on it. Reversing a key takes
+effect at once.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Command rate</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">publish_period</span></code> = 0.025 s</p></td>
-<td><p>Servo emits a command roughly every 25 ms (~40 Hz).</p></td>
+<td><p>Servo emits a command roughly every 25 ms (~40 Hz). Each command holds
+joint positions <strong>and</strong> velocities
+(<code class="docutils literal notranslate"><span class="pre">publish_joint_velocities:</span> <span class="pre">true</span></code>), which the WMX side uses for
+smooth motion.</p></td>
 </tr>
 </tbody>
 </table>
@@ -741,9 +752,11 @@ keypress. Servo then publishes
 it on your robot</strong> rather than relying on this estimate.</p></td>
 </tr>
 <tr class="row-even"><td><p>POSE mode</p></td>
-<td><p>Does <strong>not</strong> time out. <code class="docutils literal notranslate"><span class="pre">keyboard_teleop</span></code> re-publishes the target
-every 20 ms, so the arm keeps driving to the accumulated target and
-holds position there until you move the target or stop the node.</p></td>
+<td><p>Does <strong>not</strong> time out. <code class="docutils literal notranslate"><span class="pre">keyboard_teleop</span></code> sends the target to Servo
+all the time (<code class="docutils literal notranslate"><span class="pre">pose_rate</span></code> = 500 Hz), so the arm drives to the goal and
+holds it until you move the goal or stop the node. While a
+<code class="docutils literal notranslate"><span class="pre">move_group</span></code> trajectory runs, POSE streaming pauses; afterwards the
+target restarts from where the arm stopped.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Joint-limit margin</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">joint_limit_margins</span></code> = 0.1 rad. Servo slows as a joint approaches
@@ -876,7 +889,7 @@ service visit, a check rather than a rediscovery.</p>
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Nov 18, 2026</p>
+      <p>Last updated: Dec 14, 2026</p>
     
   </div>
   <div class="movensys-footer__links">

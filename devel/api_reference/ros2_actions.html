@@ -415,7 +415,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Nov 18, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 14, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -909,7 +909,9 @@ tolerance or goal tolerance check beyond the deadline described below. Watch
 <ol class="arabic simple">
 <li><p><strong>Goal acceptance</strong> – A goal is <strong>rejected</strong> if the node is not
 <code class="docutils literal notranslate"><span class="pre">active</span></code>, if another goal is already running, or if its <code class="docutils literal notranslate"><span class="pre">joint_names</span></code>
-do not map cleanly onto <code class="docutils literal notranslate"><span class="pre">joint_name</span></code>. Accepted goals run
+do not map cleanly onto <code class="docutils literal notranslate"><span class="pre">joint_name</span></code>. A new goal waits up to 200 ms for
+the previous goal to finish before it is rejected. Goals are not queued
+and do not replace a running goal. Accepted goals run
 <code class="docutils literal notranslate"><span class="pre">ACCEPT_AND_EXECUTE</span></code>.</p></li>
 <li><p><strong>Thread dispatch</strong> – <code class="docutils literal notranslate"><span class="pre">execute()</span></code> runs on one execution thread that the
 node owns and joins, so no goal outlives the WMX device handle. The action
@@ -923,6 +925,11 @@ planners routinely emit such a duplicate endpoint.</p></li>
 <li><p><strong>Spline construction</strong> – Positions are packed into a <code class="docutils literal notranslate"><span class="pre">CSplinePosData</span></code>
 structure with timestamps in milliseconds. <code class="docutils literal notranslate"><span class="pre">dimensionCount</span></code> and the
 <code class="docutils literal notranslate"><span class="pre">axis[]</span></code> array come from the <code class="docutils literal notranslate"><span class="pre">joint_axes</span></code> parameter.</p></li>
+<li><p><strong>Wait for free axes</strong> – The server waits up to <strong>1 s</strong> until
+<code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> has closed its stream
+(<code class="docutils literal notranslate"><span class="pre">/joint_position_controller/stream_active</span></code> is <code class="docutils literal notranslate"><span class="pre">false</span></code>) and every
+axis is idle. Otherwise the goal is aborted with <code class="docutils literal notranslate"><span class="pre">INVALID_GOAL</span></code> and
+nothing moves.</p></li>
 <li><p><strong>Execution</strong> – <code class="docutils literal notranslate"><span class="pre">AdvancedMotion::StartCSplinePos(0,</span> <span class="pre">...)</span></code> starts the
 interpolated motion on buffer 0 across all joints at once. A WMX error
 aborts the goal with <code class="docutils literal notranslate"><span class="pre">error_code</span></code> set to the raw WMX code.</p></li>
@@ -955,8 +962,9 @@ aborts; <code class="docutils literal notranslate"><span class="pre">on_deactiva
 <section id="arbitration-with-moveit-servo">
 <h3>Arbitration with MoveIt Servo<a class="headerlink" href="#arbitration-with-moveit-servo" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code> (planned motion) and
-<code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> (streamed servo motion) command the same axes,
-so they interlock over <code class="docutils literal notranslate"><span class="pre">/moveit2_trajectory/execution_active</span></code>:</p>
+<code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> (streamed servo motion) command the same axes.
+Planned motion has priority, and it waits until the servo stream has really
+let go of the axes:</p>
 <figure class="align-default" id="id2">
 <pre  class="mermaid">
         sequenceDiagram
@@ -967,7 +975,9 @@ so they interlock over <code class="docutils literal notranslate"><span class="p
 
     MG-&gt;&gt;JTC: FollowJointTrajectory goal
     JTC--&gt;&gt;JPC: execution_active = true (latched)
-    Note over JPC: drops every streamed trajectory while true
+    Note over JPC: stops its stream at once,&lt;br/&gt;ignores Servo while true
+    JPC--&gt;&gt;JTC: stream_active = false (latched)
+    JTC-&gt;&gt;JTC: wait ≤ 1 s for stream closed + axes idle
     JTC-&gt;&gt;JTC: StartCSplinePos, wait, poll
     JTC--&gt;&gt;MG: succeeded / aborted / canceled
     JTC--&gt;&gt;JPC: execution_active = false
@@ -976,9 +986,9 @@ so they interlock over <code class="docutils literal notranslate"><span class="p
 <p><span class="caption-text">Planned versus streamed motion</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
-<p>The latch is one-directional: a servo motion already in flight is <strong>not</strong>
-preempted when a planned goal starts. Pause MoveIt Servo, or accept that the
-first goal wins the race, if both can be commanded at once.</p>
+<p>A servo motion in flight is <strong>stopped at once</strong>, not slowed down, when a
+planned goal starts. Pause MoveIt Servo before sending a planned goal if the
+arm is moving fast. See <a class="reference internal" href="ros2_topics.html#controller-arbitration"><span class="std std-ref">Controller arbitration topics</span></a> for the topics.</p>
 </section>
 <section id="example-usage">
 <h3>Example Usage<a class="headerlink" href="#example-usage" title="Link to this heading">#</a></h3>
@@ -1107,7 +1117,7 @@ is set via the <code class="docutils literal notranslate"><span class="pre">join
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Nov 18, 2026</p>
+      <p>Last updated: Dec 14, 2026</p>
     
   </div>
   <div class="movensys-footer__links">
