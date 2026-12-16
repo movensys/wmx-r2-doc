@@ -415,7 +415,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Dec 14, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 16, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -858,6 +858,11 @@ destroyed at <code class="docutils literal notranslate"><span class="pre">deacti
 │   ├── cr3a_wmx_parameters_deg.xml        # degree axes (Robot Option stack)
 │   ├── cr5a_manipulator_config.yaml
 │   ├── cr5a_wmx_parameters.xml
+│   ├── ovr6048k1-v_manipulator_config.yaml
+│   ├── ovr6048k1-v_wmx_parameters.xml     # radian axes (MoveIt2 stack)
+│   ├── ovr6048k1-v_robot_option_config.yaml
+│   ├── ovr6048k1-v_robot_option_parameters.xml
+│   ├── ovr6048k1-v_wmx_parameters_deg.xml # degree axes (Robot Option stack)
 │   ├── diffbot_differential_config.yaml
 │   ├── diffbot_wmx_parameters.xml         # rad/s wheel axes
 │   ├── diffbot_differential_config_rpm.yaml
@@ -1647,6 +1652,12 @@ wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> <
 <span class="w">    </span>use_sim_time:<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s1">'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr5a_manipulator_config.yaml'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s1">'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr5a_wmx_parameters.xml'</span>
+
+<span class="c1"># Oriental Motor OVR6048K1-V (experimental)</span>
+wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>wmx_r2_package<span class="w"> </span>wmx_r2_manipulator.launch.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>use_sim_time:<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_manipulator_config.yaml'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_wmx_parameters.xml'</span>
 </pre></div>
 </div>
 </section>
@@ -1682,6 +1693,13 @@ wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> <
 <span class="w">    </span><span class="s1">'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr3a_robot_option_config.yaml'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s1">'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr3a_wmx_parameters_deg.xml'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s1">'robot_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr3a_robot_option_parameters.xml'</span>
+
+<span class="c1"># Oriental Motor OVR6048K1-V, degree-scaled axes (experimental)</span>
+wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>wmx_r2_package<span class="w"> </span>wmx_r2_robot_option.launch.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>use_sim_time:<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_robot_option_config.yaml'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_wmx_parameters_deg.xml'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'robot_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_robot_option_parameters.xml'</span>
 </pre></div>
 </div>
 </section>
@@ -1791,8 +1809,10 @@ not use. See <a class="reference internal" href="../try_your_robot/robot_paramet
 <span class="w">    </span><span class="nt">discovery_period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">cr5a_manipulator_config.yaml</span></code> is the same file with the CR5A’s values.
-On a gripperless arm, drop <code class="docutils literal notranslate"><span class="pre">gripper_controller</span></code> from <code class="docutils literal notranslate"><span class="pre">managed_nodes</span></code> and
+<p><code class="docutils literal notranslate"><span class="pre">cr5a_manipulator_config.yaml</span></code> and <code class="docutils literal notranslate"><span class="pre">ovr6048k1-v_manipulator_config.yaml</span></code>
+are the same file for the CR5A and the Oriental Motor OVR6048K1-V, without the
+gripper entries: both arms are gripperless, so <code class="docutils literal notranslate"><span class="pre">gripper_controller</span></code> is not in
+<code class="docutils literal notranslate"><span class="pre">managed_nodes</span></code>. On a gripperless arm, drop <code class="docutils literal notranslate"><span class="pre">gripper_controller</span></code> from <code class="docutils literal notranslate"><span class="pre">managed_nodes</span></code> and
 leave <code class="docutils literal notranslate"><span class="pre">use_gripper</span></code> at <code class="docutils literal notranslate"><span class="pre">false</span></code>.</p>
 </section>
 <section id="diffbot-differential-config-yaml">
@@ -2008,7 +2028,7 @@ does not need the SDK and can be built anywhere.</p>
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Dec 14, 2026</p>
+      <p>Last updated: Dec 16, 2026</p>
     
   </div>
   <div class="movensys-footer__links">

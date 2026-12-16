@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Dec 14, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 16, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -670,6 +670,10 @@ af_xdp</label><div class="sd-tab-content docutils">
 <p><code class="docutils literal notranslate"><span class="pre">ndd_af_xdp.so</span></code> sends and receives EtherCAT frames through an AF_XDP
 socket (XSK), a kernel fast path: the NIC keeps its normal kernel driver,
 so no vfio bind and no hugepages are needed.</p>
+<p>Install the dependencies:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>update<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libxdp1
+</pre></div>
+</div>
 <p>An XSK receives only on the RX queue it is bound to, so collapse the NIC
 to a single queue first:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>ethtool<span class="w"> </span>-L<span class="w"> </span>enp3s0<span class="w"> </span>combined<span class="w"> </span><span class="m">1</span><span class="w">     </span><span class="c1"># one queue -&gt; use queue=0</span>
@@ -693,6 +697,10 @@ to a single queue first:</p>
 dpdk</label><div class="sd-tab-content docutils">
 <p>DPDK bypasses the kernel network stack, so reserve hugepages and bind the
 NIC to a userspace driver <strong>before</strong> starting the WMX3 engine.</p>
+<p>Install the dependencies:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>update<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>librte-ethdev24<span class="w"> </span>dpdk
+</pre></div>
+</div>
 <p>Reserve hugepages (2 GB as 1024 pages of 2 MB):</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">echo</span><span class="w"> </span><span class="m">1024</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>tee<span class="w"> </span>/sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages
 grep<span class="w"> </span>-i<span class="w"> </span>hugepages_<span class="w"> </span>/proc/meminfo<span class="w">         </span><span class="c1"># expect HugePages_Total: 1024</span>
@@ -828,7 +836,7 @@ sudo<span class="w"> </span>dpkg<span class="w"> </span>--purge<span class="w"> 
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Dec 14, 2026</p>
+      <p>Last updated: Dec 16, 2026</p>
     
   </div>
   <div class="movensys-footer__links">

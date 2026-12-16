@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Dec 14, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 16, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -562,9 +562,9 @@ repository. Clone it alongside the manipulator workspace:</p>
 git<span class="w"> </span>clone<span class="w"> </span>https://github.com/movensys/movensys-simulation.git
 </pre></div>
 </div>
-<p>Scenes are organized under <code class="docutils literal notranslate"><span class="pre">dobot_cr3a/</span></code> and <code class="docutils literal notranslate"><span class="pre">dobot_cr5a/</span></code> and named
-<code class="docutils literal notranslate"><span class="pre">&lt;n&gt;&lt;mode&gt;_&lt;example&gt;.usd</span></code>, where the mode suffix selects how the robot is
-driven:</p>
+<p>Scenes are organized under <code class="docutils literal notranslate"><span class="pre">dobot_cr3a/</span></code>, <code class="docutils literal notranslate"><span class="pre">dobot_cr5a/</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ovr6048k1-v/</span></code> and named <code class="docutils literal notranslate"><span class="pre">&lt;n&gt;&lt;mode&gt;_&lt;example&gt;.usd</span></code>, where the mode suffix
+selects how the robot is driven:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
 <col style="width: 12.0%" />
@@ -596,8 +596,12 @@ driven:</p>
 <p>The CR3A directory provides scenes for the trajectory (<code class="docutils literal notranslate"><span class="pre">3</span></code>), AprilTag
 pick-and-place (<code class="docutils literal notranslate"><span class="pre">4</span></code>), Nvblox obstacle avoidance (<code class="docutils literal notranslate"><span class="pre">5</span></code>), AprilTag with
 obstacle avoidance (<code class="docutils literal notranslate"><span class="pre">6</span></code>), RoboPoly (<code class="docutils literal notranslate"><span class="pre">7</span></code>), and YOLO pick-and-place (<code class="docutils literal notranslate"><span class="pre">8</span></code>)
-examples; the CR5A directory currently provides the trajectory scene. In the App Selector
-(<code class="docutils literal notranslate"><span class="pre">Play</span></code>), open a scene such as
+examples. The OVR6048K1-V directory provides the trajectory scene in all three
+modes (<code class="docutils literal notranslate"><span class="pre">3a_trajectory_simulation.usd</span></code>, <code class="docutils literal notranslate"><span class="pre">3b_trajectory_hil.usd</span></code>,
+<code class="docutils literal notranslate"><span class="pre">3c_trajectory_real.usd</span></code>). The CR5A directory also provides only the
+trajectory scene, without the number prefix (<code class="docutils literal notranslate"><span class="pre">trajectory_simulation.usd</span></code>,
+<code class="docutils literal notranslate"><span class="pre">trajectory_hil.usd</span></code>, <code class="docutils literal notranslate"><span class="pre">trajectory_real.usd</span></code>).
+In the App Selector (<code class="docutils literal notranslate"><span class="pre">Play</span></code>), open a scene such as
 <code class="docutils literal notranslate"><span class="pre">~/workspaces/movensys-simulation/dobot_cr3a/3a_trajectory_simulation.usd</span></code>,
 click <strong>Play</strong>, then run the matching manipulator scenario to drive the robot.</p>
 </section>
@@ -662,7 +666,7 @@ click <strong>Play</strong>, then run the matching manipulator scenario to drive
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Dec 14, 2026</p>
+      <p>Last updated: Dec 16, 2026</p>
     
   </div>
   <div class="movensys-footer__links">

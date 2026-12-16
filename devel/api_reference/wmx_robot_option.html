@@ -415,7 +415,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Dec 14, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 16, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -806,11 +806,19 @@ commercial license removes the time limit. See <a class="reference internal" hre
 is required: it clears the amp alarms and switches the servos on at
 activation, and it publishes <code class="docutils literal notranslate"><span class="pre">/joint_states</span></code>. The robot option node does
 neither.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>wmx_r2_package<span class="w"> </span>wmx_r2_robot_option.launch.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Dobot CR3A</span>
+wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>wmx_r2_package<span class="w"> </span>wmx_r2_robot_option.launch.py<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>use_sim_time:<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s1">'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr3a_robot_option_config.yaml'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s1">'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr3a_wmx_parameters_deg.xml'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s1">'robot_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr3a_robot_option_parameters.xml'</span>
+
+<span class="c1"># Oriental Motor OVR6048K1-V</span>
+wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>wmx_r2_package<span class="w"> </span>wmx_r2_robot_option.launch.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>use_sim_time:<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_robot_option_config.yaml'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_wmx_parameters_deg.xml'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'robot_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_robot_option_parameters.xml'</span>
 </pre></div>
 </div>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -1362,8 +1370,10 @@ different things and are read by different nodes:</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">wmx_robot_option_node</span></code> at configure</p></td>
 </tr>
 <tr class="row-even"><td><p>Shipped</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">example/cr3a_wmx_parameters_deg.xml</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">example/cr3a_robot_option_parameters.xml</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">example/cr3a_wmx_parameters_deg.xml</span></code>,
+<code class="docutils literal notranslate"><span class="pre">example/ovr6048k1-v_wmx_parameters_deg.xml</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">example/cr3a_robot_option_parameters.xml</span></code>,
+<code class="docutils literal notranslate"><span class="pre">example/ovr6048k1-v_robot_option_parameters.xml</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>SDK samples</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">/opt/wmx3/robot_sample/common/wmx_parameter_*.xml</span></code></p></td>
@@ -1599,7 +1609,7 @@ degree-scaled parameter file</p></li>
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Dec 14, 2026</p>
+      <p>Last updated: Dec 16, 2026</p>
     
   </div>
   <div class="movensys-footer__links">
