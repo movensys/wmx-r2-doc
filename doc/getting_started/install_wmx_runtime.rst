@@ -293,6 +293,12 @@ the driver; each driver reads its own keys from the same section.
       socket (XSK), a kernel fast path: the NIC keeps its normal kernel driver,
       so no vfio bind and no hugepages are needed.
 
+      Install the dependencies:
+
+      .. code-block:: bash
+
+         sudo apt update && sudo apt install -y libxdp1
+
       An XSK receives only on the RX queue it is bound to, so collapse the NIC
       to a single queue first:
 
@@ -318,6 +324,12 @@ the driver; each driver reads its own keys from the same section.
 
       DPDK bypasses the kernel network stack, so reserve hugepages and bind the
       NIC to a userspace driver **before** starting the WMX3 engine.
+
+      Install the dependencies:
+
+      .. code-block:: bash
+
+         sudo apt update && sudo apt install -y librte-ethdev24 dpdk
 
       Reserve hugepages (2 GB as 1024 pages of 2 MB):
 
