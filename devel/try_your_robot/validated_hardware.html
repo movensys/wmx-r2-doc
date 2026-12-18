@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Dec 16, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 18, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -503,7 +503,18 @@ no perception configuration is shipped — see the function matrix.</p></td>
 no perception configuration is shipped. Joint speed is capped at
 0.5 rad/s in the URDF and MoveIt.</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Differential-drive base</strong> (<code class="docutils literal notranslate"><span class="pre">diffbot</span></code>)</p></td>
+<tr class="row-odd"><td><p><strong>Nachi MZ07LF</strong></p></td>
+<td><p>6</p></td>
+<td><p>Experimental</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">nachi_mz07_wmx_parameters.xml</span></code></p></td>
+<td><p>Trajectory execution (MoveIt 2 and cuMotion) and the Robot Option
+example only. No gripper and no perception configuration is shipped.
+The axis parameters come from the WMX3 SDK sample
+<code class="docutils literal notranslate"><span class="pre">wmx_parameter_MZ07L.xml</span></code>. The URDF follows the MZ07LF kinematics
+(0.420 m upper arm, 0.349 m forearm, 0.078 m wrist), with the standard
+MZ07 meshes stretched to the longer arm.</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Differential-drive base</strong> (<code class="docutils literal notranslate"><span class="pre">diffbot</span></code>)</p></td>
 <td><p>2</p></td>
 <td><p>Validated</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">diffbot_wmx_parameters.xml</span></code></p></td>
@@ -518,22 +529,25 @@ no perception configuration is shipped. Joint speed is capped at
 <h2>Function matrix<a class="headerlink" href="#function-matrix" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
-<col style="width: 31.0%" />
-<col style="width: 17.0%" />
-<col style="width: 17.0%" />
-<col style="width: 18.0%" />
-<col style="width: 17.0%" />
+<col style="width: 26.0%" />
+<col style="width: 14.0%" />
+<col style="width: 14.0%" />
+<col style="width: 16.0%" />
+<col style="width: 15.0%" />
+<col style="width: 15.0%" />
 </colgroup>
 <thead>
 <tr class="row-odd"><th class="head"><p>Function</p></th>
 <th class="head"><p>Dobot CR3A</p></th>
 <th class="head"><p>Dobot CR5A</p></th>
 <th class="head"><p>Oriental Motor OVR6048K1-V</p></th>
+<th class="head"><p>Nachi MZ07LF</p></th>
 <th class="head"><p>diffbot</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>General nodes (engine, axis, I/O, EtherCAT)</p></td>
+<td><p>Validated</p></td>
 <td><p>Validated</p></td>
 <td><p>Validated</p></td>
 <td><p>Validated</p></td>
@@ -544,8 +558,10 @@ no perception configuration is shipped. Joint speed is capped at
 <td><p>Validated</p></td>
 <td><p>Validated</p></td>
 <td><p>Validated</p></td>
+<td><p>Validated</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code> execution</p></td>
+<td><p>Validated</p></td>
 <td><p>Validated</p></td>
 <td><p>Validated</p></td>
 <td><p>Validated</p></td>
@@ -555,16 +571,19 @@ no perception configuration is shipped. Joint speed is capped at
 <td><p>Validated</p></td>
 <td><p>Validated</p></td>
 <td><p>Validated</p></td>
+<td><p>Validated</p></td>
 <td><p>—</p></td>
 </tr>
 <tr class="row-even"><td><p>Isaac cuMotion planning</p></td>
 <td><p>Validated</p></td>
 <td><p>Not configured</p></td>
 <td><p>Reference implementation</p></td>
+<td><p>Validated</p></td>
 <td><p>—</p></td>
 </tr>
 <tr class="row-odd"><td><p>MoveIt Servo / keyboard jogging</p></td>
 <td><p>Validated</p></td>
+<td><p>Reference implementation</p></td>
 <td><p>Reference implementation</p></td>
 <td><p>Reference implementation</p></td>
 <td><p>—</p></td>
@@ -574,9 +593,11 @@ no perception configuration is shipped. Joint speed is capped at
 <td><p>Reference implementation</p></td>
 <td><p>Reference implementation</p></td>
 <td><p>Reference implementation</p></td>
+<td><p>Reference implementation</p></td>
 </tr>
 <tr class="row-odd"><td><p>Gripper (digital I/O)</p></td>
 <td><p>Validated</p></td>
+<td><p>Not configured</p></td>
 <td><p>Not configured</p></td>
 <td><p>Not configured</p></td>
 <td><p>—</p></td>
@@ -585,10 +606,12 @@ no perception configuration is shipped. Joint speed is capped at
 <td><p>Validated</p></td>
 <td><p>Not configured</p></td>
 <td><p>Not configured</p></td>
+<td><p>Not configured</p></td>
 <td><p>—</p></td>
 </tr>
 <tr class="row-odd"><td><p>YOLO pick and place</p></td>
 <td><p>Validated</p></td>
+<td><p>Not configured</p></td>
 <td><p>Not configured</p></td>
 <td><p>Not configured</p></td>
 <td><p>—</p></td>
@@ -597,15 +620,18 @@ no perception configuration is shipped. Joint speed is capped at
 <td><p>Validated</p></td>
 <td><p>Not configured</p></td>
 <td><p>Not configured</p></td>
+<td><p>Not configured</p></td>
 <td><p>—</p></td>
 </tr>
 <tr class="row-odd"><td><p>Robopoly (VLM/LLM application)</p></td>
 <td><p>Validated</p></td>
 <td><p>Not configured</p></td>
 <td><p>Not configured</p></td>
+<td><p>Not configured</p></td>
 <td><p>—</p></td>
 </tr>
 <tr class="row-even"><td><p>Nav2 autonomous navigation</p></td>
+<td><p>—</p></td>
 <td><p>—</p></td>
 <td><p>—</p></td>
 <td><p>—</p></td>
@@ -615,9 +641,11 @@ no perception configuration is shipped. Joint speed is capped at
 <td><p>—</p></td>
 <td><p>—</p></td>
 <td><p>—</p></td>
+<td><p>—</p></td>
 <td><p>Validated</p></td>
 </tr>
 <tr class="row-even"><td><p>Manual teleoperated driving</p></td>
+<td><p>—</p></td>
 <td><p>—</p></td>
 <td><p>—</p></td>
 <td><p>—</p></td>
@@ -633,8 +661,8 @@ combination — the launch will fail to find its config file rather than run
 with a wrong one. For the CR5A this covers everything under
 <code class="docutils literal notranslate"><span class="pre">movensys_manipulator_perception/config/</span></code> and
 <code class="docutils literal notranslate"><span class="pre">movensys_manipulator_isaac_ros_config/config/</span></code>, and for the diffbot this covers everything under
-<code class="docutils literal notranslate"><span class="pre">movensys_navigation/config/</span></code>. The Oriental Motor OVR6048K1-V has no
-gripper or perception configuration and nothing under
+<code class="docutils literal notranslate"><span class="pre">movensys_navigation/config/</span></code>. The Oriental Motor OVR6048K1-V and the
+Nachi MZ07LF have no gripper or perception configuration and nothing under
 <code class="docutils literal notranslate"><span class="pre">movensys_manipulator_isaac_ros_config/config/</span></code> either; cuMotion only
 needs the robot’s <code class="docutils literal notranslate"><span class="pre">movensys_manipulator.xrdf</span></code>, which is shipped.</p>
 </div>
@@ -720,7 +748,11 @@ point for the corresponding robot model:</p>
 <td><p>Oriental Motor OVR6048K1-V</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ovr6048k1-v_manipulator_config.yaml</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">diffbot_wmx_parameters.xml</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">nachi_mz07_wmx_parameters.xml</span></code></p></td>
+<td><p>Nachi MZ07LF</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">nachi_mz07_manipulator_config.yaml</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">diffbot_wmx_parameters.xml</span></code></p></td>
 <td><p>Differential-drive base</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">diffbot_differential_config.yaml</span></code></p></td>
 </tr>
@@ -823,7 +855,7 @@ robot that is not listed above.</p>
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Dec 16, 2026</p>
+      <p>Last updated: Dec 18, 2026</p>
     
   </div>
   <div class="movensys-footer__links">

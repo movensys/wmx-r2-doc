@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Dec 16, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 18, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -463,11 +463,13 @@ you want stock <code class="docutils literal notranslate"><span class="pre">ros2
 │   ├── cr3a.wmx.urdf.xacro       cr3a.wmx.ros2_control.xacro
 │   ├── cr5a.wmx.urdf.xacro       cr5a.wmx.ros2_control.xacro
 │   ├── ovr6048k1-v.wmx.urdf.xacro ovr6048k1-v.wmx.ros2_control.xacro
+│   ├── nachi_mz07.wmx.urdf.xacro nachi_mz07.wmx.ros2_control.xacro
 │   └── diffbot.wmx.urdf.xacro    diffbot.wmx.ros2_control.xacro
 ├── config/
 │   ├── cr3a_controllers.yaml
 │   ├── cr5a_controllers.yaml
 │   ├── ovr6048k1-v_controllers.yaml
+│   ├── nachi_mz07_controllers.yaml
 │   └── diffbot_controllers.yaml
 ├── CMakeLists.txt
 └── package.xml
@@ -548,8 +550,9 @@ initialization.</p>
 <p>There is no <code class="docutils literal notranslate"><span class="pre">position</span></code> command interface. The arm’s planned motion goes
 through <code class="docutils literal notranslate"><span class="pre">wmx_r2_package</span></code>’s <code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code>, which talks
 to the WMX C-spline directly — <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code> is not in that path.
-<code class="docutils literal notranslate"><span class="pre">cr3a.wmx.ros2_control.xacro</span></code>, <code class="docutils literal notranslate"><span class="pre">cr5a.wmx.ros2_control.xacro</span></code> and
-<code class="docutils literal notranslate"><span class="pre">ovr6048k1-v.wmx.ros2_control.xacro</span></code> therefore declare state interfaces
+<code class="docutils literal notranslate"><span class="pre">cr3a.wmx.ros2_control.xacro</span></code>, <code class="docutils literal notranslate"><span class="pre">cr5a.wmx.ros2_control.xacro</span></code>,
+<code class="docutils literal notranslate"><span class="pre">ovr6048k1-v.wmx.ros2_control.xacro</span></code> and
+<code class="docutils literal notranslate"><span class="pre">nachi_mz07.wmx.ros2_control.xacro</span></code> therefore declare state interfaces
 only.</p>
 </div>
 </section>
@@ -628,6 +631,14 @@ wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> <
 <span class="w">    </span><span class="s1">'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_wmx_parameters.xml'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s1">'urdf_file:=$(ros2 pkg prefix --share wmx_r2_control)/urdf/ovr6048k1-v.wmx.urdf.xacro'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s1">'controllers_file:=$(ros2 pkg prefix --share wmx_r2_control)/config/ovr6048k1-v_controllers.yaml'</span>
+
+<span class="c1"># Nachi MZ07LF (experimental, no gripper)</span>
+wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>wmx_r2_control<span class="w"> </span>wmx_r2_control_manipulator.launch.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>use_sim_time:<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/nachi_mz07_manipulator_config.yaml'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/nachi_mz07_wmx_parameters.xml'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'urdf_file:=$(ros2 pkg prefix --share wmx_r2_control)/urdf/nachi_mz07.wmx.urdf.xacro'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">'controllers_file:=$(ros2 pkg prefix --share wmx_r2_control)/config/nachi_mz07_controllers.yaml'</span>
 </pre></div>
 </div>
 </section>
@@ -772,7 +783,7 @@ loaded controller. Do not hard-code it in the YAML.</p>
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Dec 16, 2026</p>
+      <p>Last updated: Dec 18, 2026</p>
     
   </div>
   <div class="movensys-footer__links">

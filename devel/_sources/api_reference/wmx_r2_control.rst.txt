@@ -52,11 +52,13 @@ Package structure
    │   ├── cr3a.wmx.urdf.xacro       cr3a.wmx.ros2_control.xacro
    │   ├── cr5a.wmx.urdf.xacro       cr5a.wmx.ros2_control.xacro
    │   ├── ovr6048k1-v.wmx.urdf.xacro ovr6048k1-v.wmx.ros2_control.xacro
+   │   ├── nachi_mz07.wmx.urdf.xacro nachi_mz07.wmx.ros2_control.xacro
    │   └── diffbot.wmx.urdf.xacro    diffbot.wmx.ros2_control.xacro
    ├── config/
    │   ├── cr3a_controllers.yaml
    │   ├── cr5a_controllers.yaml
    │   ├── ovr6048k1-v_controllers.yaml
+   │   ├── nachi_mz07_controllers.yaml
    │   └── diffbot_controllers.yaml
    ├── CMakeLists.txt
    └── package.xml
@@ -121,8 +123,9 @@ initialization.
    There is no ``position`` command interface. The arm's planned motion goes
    through ``wmx_r2_package``'s ``joint_trajectory_controller``, which talks
    to the WMX C-spline directly — ``ros2_control`` is not in that path.
-   ``cr3a.wmx.ros2_control.xacro``, ``cr5a.wmx.ros2_control.xacro`` and
-   ``ovr6048k1-v.wmx.ros2_control.xacro`` therefore declare state interfaces
+   ``cr3a.wmx.ros2_control.xacro``, ``cr5a.wmx.ros2_control.xacro``,
+   ``ovr6048k1-v.wmx.ros2_control.xacro`` and
+   ``nachi_mz07.wmx.ros2_control.xacro`` therefore declare state interfaces
    only.
 
 Launch files
@@ -189,6 +192,14 @@ Starts, in order:
        'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_wmx_parameters.xml' \
        'urdf_file:=$(ros2 pkg prefix --share wmx_r2_control)/urdf/ovr6048k1-v.wmx.urdf.xacro' \
        'controllers_file:=$(ros2 pkg prefix --share wmx_r2_control)/config/ovr6048k1-v_controllers.yaml'
+
+   # Nachi MZ07LF (experimental, no gripper)
+   wros ros2 launch wmx_r2_control wmx_r2_control_manipulator.launch.py \
+       use_sim_time:=false \
+       'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/nachi_mz07_manipulator_config.yaml' \
+       'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/nachi_mz07_wmx_parameters.xml' \
+       'urdf_file:=$(ros2 pkg prefix --share wmx_r2_control)/urdf/nachi_mz07.wmx.urdf.xacro' \
+       'controllers_file:=$(ros2 pkg prefix --share wmx_r2_control)/config/nachi_mz07_controllers.yaml'
 
 wmx_r2_control_differential.launch.py
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

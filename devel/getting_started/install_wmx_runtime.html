@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Dec 16, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 18, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -488,11 +488,18 @@ or contact your MOVENSYS representative.</p>
 keeping housekeeping work off them. The examples below reserve core <code class="docutils literal notranslate"><span class="pre">3</span></code> for the
 control loop and core <code class="docutils literal notranslate"><span class="pre">2</span></code> for the universal NIC kernel driver, so both cores
 are isolated on every platform.</p>
+<p>The kernel parameters are the same on every CPU architecture; only where you
+put them depends on the bootloader your system uses. Select the tab that matches
+your bootloader:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>isolcpus=2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1 acpi_irq_nobalance noirqbalance
+</pre></div>
+</div>
 <div class="sd-tab-set docutils">
 <input checked="checked" id="sd-tab-item-2" name="sd-tab-set-1" type="radio">
-<label class="sd-tab-label" data-sync-group="tab" data-sync-id="x86" for="sd-tab-item-2">
-x86-64</label><div class="sd-tab-content docutils">
-<p>Edit <code class="docutils literal notranslate"><span class="pre">/etc/default/grub</span></code> and set <code class="docutils literal notranslate"><span class="pre">GRUB_CMDLINE_LINUX</span></code>:</p>
+<label class="sd-tab-label" data-sync-group="tab" data-sync-id="grub" for="sd-tab-item-2">
+GRUB</label><div class="sd-tab-content docutils">
+<p>Most PCs and servers boot with GRUB. Edit <code class="docutils literal notranslate"><span class="pre">/etc/default/grub</span></code> and set
+<code class="docutils literal notranslate"><span class="pre">GRUB_CMDLINE_LINUX</span></code>:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>GRUB_CMDLINE_LINUX="quiet splash isolcpus=2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1 acpi_irq_nobalance noirqbalance"
 </pre></div>
 </div>
@@ -500,6 +507,21 @@ x86-64</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>update-grub
 sudo<span class="w"> </span>reboot
 </pre></div>
+</div>
+</div>
+<input id="sd-tab-item-3" name="sd-tab-set-1" type="radio">
+<label class="sd-tab-label" data-sync-group="tab" data-sync-id="extlinux" for="sd-tab-item-3">
+U-Boot / extlinux</label><div class="sd-tab-content docutils">
+<p>Many embedded boards boot with U-Boot/extlinux. <strong>Append</strong> the isolation
+parameters to the <code class="docutils literal notranslate"><span class="pre">APPEND</span></code> line in <code class="docutils literal notranslate"><span class="pre">/boot/extlinux/extlinux.conf</span></code>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>isolcpus=2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1 acpi_irq_nobalance noirqbalance
+</pre></div>
+</div>
+<p>Then reboot:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>reboot
+</pre></div>
+</div>
+</div>
 </div>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
@@ -515,23 +537,6 @@ sudo<span class="w"> </span>reboot
 <li><p>Core Ultra chips mix P-cores, E-cores and LP-E-cores. Pin the control
 loop to isolated <strong>P-cores</strong>.</p></li>
 </ul>
-</div>
-</div>
-<input id="sd-tab-item-3" name="sd-tab-set-1" type="radio">
-<label class="sd-tab-label" data-sync-group="tab" data-sync-id="arm64" for="sd-tab-item-3">
-arm64</label><div class="sd-tab-content docutils">
-<p>Most arm64 boards boot with U-Boot/extlinux, not GRUB. <strong>Append</strong> the
-isolation parameters to the <code class="docutils literal notranslate"><span class="pre">APPEND</span></code> line in
-<code class="docutils literal notranslate"><span class="pre">/boot/extlinux/extlinux.conf</span></code>:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>isolcpus=2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1 acpi_irq_nobalance noirqbalance
-</pre></div>
-</div>
-<p>Then reboot:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>reboot
-</pre></div>
-</div>
-<p>If your arm64 board boots with GRUB, follow the x86-64 steps instead.</p>
-</div>
 </div>
 <p><strong>Pin the WMX engine to the isolated core.</strong> Isolating the core keeps other work
 off it; you still have to tell the WMX engine to run there. Edit
@@ -836,7 +841,7 @@ sudo<span class="w"> </span>dpkg<span class="w"> </span>--purge<span class="w"> 
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Dec 16, 2026</p>
+      <p>Last updated: Dec 18, 2026</p>
     
   </div>
   <div class="movensys-footer__links">

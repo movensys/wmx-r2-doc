@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Dec 16, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 18, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -510,7 +510,7 @@ the application YAML — <code class="docutils literal notranslate"><span class=
 daisy chain, as discovered by the network scan. The chain order is physical
 wiring, not configuration.</p>
 <div class="pst-scrollable-table-container"><table class="table" id="id1">
-<caption><span class="caption-text">Shipped mapping (CR3A, CR5A and OVR6048K1-V)</span><a class="headerlink" href="#id1" title="Link to this table">#</a></caption>
+<caption><span class="caption-text">Shipped mapping (CR3A, CR5A, OVR6048K1-V and Nachi MZ07LF)</span><a class="headerlink" href="#id1" title="Link to this table">#</a></caption>
 <colgroup>
 <col style="width: 20.0%" />
 <col style="width: 20.0%" />
@@ -592,7 +592,8 @@ AxisGearRatioDenominator                 user units per revolution
 </pre></div>
 </div>
 <p>The default parameter files — <code class="docutils literal notranslate"><span class="pre">cr3a_wmx_parameters.xml</span></code>,
-<code class="docutils literal notranslate"><span class="pre">cr5a_wmx_parameters.xml</span></code>, <code class="docutils literal notranslate"><span class="pre">ovr6048k1-v_wmx_parameters.xml</span></code> and
+<code class="docutils literal notranslate"><span class="pre">cr5a_wmx_parameters.xml</span></code>, <code class="docutils literal notranslate"><span class="pre">ovr6048k1-v_wmx_parameters.xml</span></code>,
+<code class="docutils literal notranslate"><span class="pre">nachi_mz07_wmx_parameters.xml</span></code> and
 <code class="docutils literal notranslate"><span class="pre">diffbot_wmx_parameters.xml</span></code> — set:</p>
 <div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span class="nt">&lt;AxisGearRatioDenominator&gt;</span>6.283185307179586<span class="nt">&lt;/AxisGearRatioDenominator&gt;</span>
 </pre></div>
@@ -643,7 +644,11 @@ only runs on degree/mm axes — see
 <td><p>Same as the CR3A file, for the Oriental Motor OVR6048K1-V Robot Option
 example.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">diffbot_wmx_parameters_rpm.xml</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">nachi_mz07_wmx_parameters_deg.xml</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">360</span></code></p></td>
+<td><p>Same as the CR3A file, for the Nachi MZ07LF Robot Option example.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">diffbot_wmx_parameters_rpm.xml</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">60</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">wheel_velocity_unit:</span> <span class="pre">&quot;rpm&quot;</span></code> on <code class="docutils literal notranslate"><span class="pre">differential_drive_controller</span></code>
 and <code class="docutils literal notranslate"><span class="pre">rpm_to_radian_axes:</span> <span class="pre">[0,</span> <span class="pre">1]</span></code> on <code class="docutils literal notranslate"><span class="pre">joint_state_broadcaster</span></code>.
@@ -654,7 +659,8 @@ revolution.</p></td>
 </table>
 </div>
 <p>Each XML has a matching YAML that sets those parameters:
-<code class="docutils literal notranslate"><span class="pre">cr3a_robot_option_config.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">ovr6048k1-v_robot_option_config.yaml</span></code> and
+<code class="docutils literal notranslate"><span class="pre">cr3a_robot_option_config.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">ovr6048k1-v_robot_option_config.yaml</span></code>,
+<code class="docutils literal notranslate"><span class="pre">nachi_mz07_robot_option_config.yaml</span></code> and
 <code class="docutils literal notranslate"><span class="pre">diffbot_differential_config_rpm.yaml</span></code>.
 Pair them; mixing a <code class="docutils literal notranslate"><span class="pre">_deg</span></code> or <code class="docutils literal notranslate"><span class="pre">_rpm</span></code> XML with a radian YAML is exactly the
 silent unit error described above.</p>
@@ -784,6 +790,66 @@ reducer data as the note below describes:</p>
 </tbody>
 </table>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">nachi_mz07_wmx_parameters.xml</span></code> takes its six axes from the WMX3 SDK sample
+<code class="docutils literal notranslate"><span class="pre">wmx_parameter_MZ07L.xml</span></code> (axes 4 to 9 there, moved to 0 to 5), with a
+2<sup>17</sup>-count encoder on every joint:</p>
+<div class="pst-scrollable-table-container"><table class="table" id="id4">
+<caption><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">nachi_mz07_wmx_parameters.xml</span></code></span><a class="headerlink" href="#id4" title="Link to this table">#</a></caption>
+<colgroup>
+<col style="width: 14.0%" />
+<col style="width: 12.0%" />
+<col style="width: 26.0%" />
+<col style="width: 22.0%" />
+<col style="width: 26.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>ROS 2 joint</p></th>
+<th class="head"><p>WMX axis</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">AxisGearRatioNumerator</span></code></p></th>
+<th class="head"><p>Counts per rad</p></th>
+<th class="head"><p>Consistent with</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">joint1</span></code></p></td>
+<td><p>0</p></td>
+<td><p>15 728 640</p></td>
+<td><p>2 503 291</p></td>
+<td><p>2<sup>17</sup> counts × 120:1</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">joint2</span></code></p></td>
+<td><p>1</p></td>
+<td><p>17 973 904.16</p></td>
+<td><p>2 860 636</p></td>
+<td><p>2<sup>17</sup> counts × 137.13:1</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">joint3</span></code></p></td>
+<td><p>2</p></td>
+<td><p>13 238 273.62</p></td>
+<td><p>2 106 937</p></td>
+<td><p>2<sup>17</sup> counts × 101:1</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">joint4</span></code></p></td>
+<td><p>3</p></td>
+<td><p>10 463 477.44</p></td>
+<td><p>1 665 314</p></td>
+<td><p>2<sup>17</sup> counts × 79.83:1</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">joint5</span></code></p></td>
+<td><p>4</p></td>
+<td><p>9 961 472.22</p></td>
+<td><p>1 585 418</p></td>
+<td><p>2<sup>17</sup> counts × 76:1</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">joint6</span></code></p></td>
+<td><p>5</p></td>
+<td><p>5 604 638.89</p></td>
+<td><p>892 006</p></td>
+<td><p>2<sup>17</sup> counts × 42.76:1</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p><code class="docutils literal notranslate"><span class="pre">diffbot_wmx_parameters.xml</span></code> uses 4 915 200 counts per wheel revolution on
 both drive axes (782 278 counts per radian), consistent with a
 2<sup>16</sup>-count encoder and a 75:1 reduction.</p>
@@ -801,12 +867,13 @@ motion that is wrong by roughly two orders of magnitude.</p>
 <p><code class="docutils literal notranslate"><span class="pre">AxisPolarity</span></code> inverts the direction of both the command and the feedback
 for one axis. It takes <code class="docutils literal notranslate"><span class="pre">+1</span></code> or <code class="docutils literal notranslate"><span class="pre">-1</span></code>. The two Dobot arms share one
 pattern, with axis 2 the only non-inverted joint; the Oriental Motor
-OVR6048K1-V inverts every axis except axis 0; the base differs because its
+OVR6048K1-V inverts every axis except axis 0; the Nachi MZ07LF leaves every
+axis at <code class="docutils literal notranslate"><span class="pre">+1</span></code>, as in the SDK sample; the base differs because its
 motors are mounted in a different orientation. The <code class="docutils literal notranslate"><span class="pre">_deg</span></code> and <code class="docutils literal notranslate"><span class="pre">_rpm</span></code> variants
 described in <a class="reference internal" href="#other-axis-units"><span class="std std-ref">Degree and rpm axes</span></a> carry the same polarity as the file they
 derive from:</p>
-<div class="pst-scrollable-table-container"><table class="table" id="id4">
-<caption><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">AxisPolarity</span></code> by axis</span><a class="headerlink" href="#id4" title="Link to this table">#</a></caption>
+<div class="pst-scrollable-table-container"><table class="table" id="id5">
+<caption><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">AxisPolarity</span></code> by axis</span><a class="headerlink" href="#id5" title="Link to this table">#</a></caption>
 <colgroup>
 <col style="width: 28.0%" />
 <col style="width: 12.0%" />
@@ -851,7 +918,15 @@ derive from:</p>
 <td><p>−1</p></td>
 <td><p>−1</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">diffbot_wmx_parameters.xml</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">nachi_mz07_wmx_parameters.xml</span></code></p></td>
+<td><p>+1</p></td>
+<td><p>+1</p></td>
+<td><p>+1</p></td>
+<td><p>+1</p></td>
+<td><p>+1</p></td>
+<td><p>+1</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">diffbot_wmx_parameters.xml</span></code></p></td>
 <td><p>−1</p></td>
 <td><p>−1</p></td>
 <td></td>
@@ -958,6 +1033,9 @@ position (see <a class="reference internal" href="first_motion.html"><span class
 <p>OVR6048K1-V: <code class="docutils literal notranslate"><span class="pre">joint1</span></code> ±2.9671, <code class="docutils literal notranslate"><span class="pre">joint2</span></code> −1.885…1.0297,
 <code class="docutils literal notranslate"><span class="pre">joint3</span></code> −2.618…2.3387, <code class="docutils literal notranslate"><span class="pre">joint4</span></code> ±2.9671, <code class="docutils literal notranslate"><span class="pre">joint5</span></code>
 −1.8501…2.042, <code class="docutils literal notranslate"><span class="pre">joint6</span></code> ±2.9671 rad.</p>
+<p>Nachi MZ07LF: <code class="docutils literal notranslate"><span class="pre">joint1</span></code> ±2.9671, <code class="docutils literal notranslate"><span class="pre">joint2</span></code> −1.3963…2.3562,
+<code class="docutils literal notranslate"><span class="pre">joint3</span></code> −3.333…1.15, <code class="docutils literal notranslate"><span class="pre">joint4</span></code> ±3.3161, <code class="docutils literal notranslate"><span class="pre">joint5</span></code> ±2.0944,
+<code class="docutils literal notranslate"><span class="pre">joint6</span></code> ±3.14 rad.</p>
 </td>
 </tr>
 <tr class="row-odd"><td><p>Joint position (engine)</p></td>
@@ -967,14 +1045,15 @@ on every axis of every shipped file.</p></td>
 </tr>
 <tr class="row-even"><td><p>Joint velocity</p></td>
 <td><p>URDF <code class="docutils literal notranslate"><span class="pre">velocity</span></code> attribute; MoveIt <code class="docutils literal notranslate"><span class="pre">joint_limits.yaml</span></code></p></td>
-<td><p>URDF: 3.0 rad/s (Dobot arms), 0.5 rad/s (OVR6048K1-V). MoveIt: CR3A
-2.0 rad/s, CR5A 1.0 rad/s, OVR6048K1-V 0.5 rad/s — the MoveIt value is
-the one that bounds planned trajectories.</p></td>
+<td><p>URDF: 3.0 rad/s (Dobot arms and Nachi MZ07LF), 0.5 rad/s (OVR6048K1-V).
+MoveIt: CR3A 2.0 rad/s, CR5A and Nachi MZ07LF 1.0 rad/s, OVR6048K1-V
+0.5 rad/s — the MoveIt value is the one that bounds planned
+trajectories.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Joint acceleration</p></td>
 <td><p>MoveIt <code class="docutils literal notranslate"><span class="pre">joint_limits.yaml</span></code></p></td>
-<td><p>CR3A 2.0 rad/s², CR5A 1.0 rad/s², OVR6048K1-V 0.5 rad/s². Not
-expressed in the URDF.</p></td>
+<td><p>CR3A 2.0 rad/s², CR5A and Nachi MZ07LF 1.0 rad/s², OVR6048K1-V
+0.5 rad/s². Not expressed in the URDF.</p></td>
 </tr>
 <tr class="row-even"><td><p>Motor speed</p></td>
 <td><p>WMX <code class="docutils literal notranslate"><span class="pre">MaxMotorSpeed</span></code></p></td>
@@ -986,7 +1065,12 @@ expressed in the URDF.</p></td>
 </tr>
 <tr class="row-even"><td><p>Deceleration on stop</p></td>
 <td><p>WMX <code class="docutils literal notranslate"><span class="pre">QuickStopDec</span></code> and <code class="docutils literal notranslate"><span class="pre">EStopDec</span></code></p></td>
-<td><p>100 000 user units/s² (rad/s²) on every axis.</p></td>
+<td><p>100 000 user units/s² (rad/s²) on every axis, except <code class="docutils literal notranslate"><span class="pre">EStopDec</span></code> on
+the Nachi MZ07LF joints, which keeps the SDK sample’s values: 43.6,
+38.2, 51.8, 78.7, 82.7 and 147.0 rad/s² on axes 0 to 5 in
+<code class="docutils literal notranslate"><span class="pre">nachi_mz07_wmx_parameters.xml</span></code> (2500, 2187.7, 2970.3, 4509.6,
+4736.8 and 8423.0 deg/s² in the <code class="docutils literal notranslate"><span class="pre">_deg</span></code> file — the same
+deceleration).</p></td>
 </tr>
 </tbody>
 </table>
@@ -1258,7 +1342,7 @@ correctly during a tuning session can behave differently after a reboot.</p>
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Dec 16, 2026</p>
+      <p>Last updated: Dec 18, 2026</p>
     
   </div>
   <div class="movensys-footer__links">
