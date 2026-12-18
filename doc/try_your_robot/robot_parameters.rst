@@ -536,8 +536,8 @@ Limits are enforced in more than one place, and the shipped configuration does
        ``joint3`` −2.618…2.3387, ``joint4`` ±2.9671, ``joint5``
        −1.8501…2.042, ``joint6`` ±2.9671 rad.
 
-       Nachi MZ07LF: ``joint1`` ±2.9671, ``joint2`` −2.3562…1.3963,
-       ``joint3`` −1.15…3.333, ``joint4`` ±3.3161, ``joint5`` ±2.0944,
+       Nachi MZ07LF: ``joint1`` ±2.9671, ``joint2`` −1.3963…2.3562,
+       ``joint3`` −3.333…1.15, ``joint4`` ±3.3161, ``joint5`` ±2.0944,
        ``joint6`` ±3.14 rad.
    * - Joint position (engine)
      - WMX ``SoftLimitType`` in ``LimitParam``
