@@ -111,4 +111,7 @@ linkcheck_ignore = [
     r'^http://download\.movensys\.com:8111/.*',
     # SharePoint download links require authentication; linkcheck cannot reach them.
     r'^https://softservogroup.*\.sharepoint\.com/.*',
+    # The kernel.org mirror is often unreachable from GitHub Actions runners
+    # ("Network is unreachable"), though it works from a normal network.
+    r'^https://mirrors\.edge\.kernel\.org/.*',
 ]
