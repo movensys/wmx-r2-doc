@@ -79,6 +79,16 @@ Robot matrix
      - Trajectory execution and the Robot Option example only. No gripper and
        no perception configuration is shipped. Joint speed is capped at
        0.5 rad/s in the URDF and MoveIt.
+   * - **Nachi MZ07LF**
+     - 6
+     - Experimental
+     - ``nachi_mz07_wmx_parameters.xml``
+     - Trajectory execution (MoveIt 2 and cuMotion) and the Robot Option
+       example only. No gripper and no perception configuration is shipped.
+       The axis parameters come from the WMX3 SDK sample
+       ``wmx_parameter_MZ07L.xml``. The URDF follows the MZ07LF kinematics
+       (0.420 m upper arm, 0.349 m forearm, 0.078 m wrist), with the standard
+       MZ07 meshes stretched to the longer arm.
    * - **Differential-drive base** (``diffbot``)
      - 2
      - Validated
@@ -91,14 +101,16 @@ Function matrix
 
 .. list-table::
    :header-rows: 1
-   :widths: 31 17 17 18 17
+   :widths: 26 14 14 16 15 15
 
    * - Function
      - Dobot CR3A
      - Dobot CR5A
      - Oriental Motor OVR6048K1-V
+     - Nachi MZ07LF
      - diffbot
    * - General nodes (engine, axis, I/O, EtherCAT)
+     - Validated
      - Validated
      - Validated
      - Validated
@@ -108,7 +120,9 @@ Function matrix
      - Validated
      - Validated
      - Validated
+     - Validated
    * - ``FollowJointTrajectory`` execution
+     - Validated
      - Validated
      - Validated
      - Validated
@@ -117,14 +131,17 @@ Function matrix
      - Validated
      - Validated
      - Validated
+     - Validated
      - —
    * - Isaac cuMotion planning
      - Validated
      - Not configured
      - Reference implementation
+     - Validated
      - —
    * - MoveIt Servo / keyboard jogging
      - Validated
+     - Reference implementation
      - Reference implementation
      - Reference implementation
      - —
@@ -133,8 +150,10 @@ Function matrix
      - Reference implementation
      - Reference implementation
      - Reference implementation
+     - Reference implementation
    * - Gripper (digital I/O)
      - Validated
+     - Not configured
      - Not configured
      - Not configured
      - —
@@ -142,9 +161,11 @@ Function matrix
      - Validated
      - Not configured
      - Not configured
+     - Not configured
      - —
    * - YOLO pick and place
      - Validated
+     - Not configured
      - Not configured
      - Not configured
      - —
@@ -152,13 +173,16 @@ Function matrix
      - Validated
      - Not configured
      - Not configured
+     - Not configured
      - —
    * - Robopoly (VLM/LLM application)
      - Validated
      - Not configured
      - Not configured
+     - Not configured
      - —
    * - Nav2 autonomous navigation
+     - —
      - —
      - —
      - —
@@ -167,8 +191,10 @@ Function matrix
      - —
      - —
      - —
+     - —
      - Validated
    * - Manual teleoperated driving
+     - —
      - —
      - —
      - —
@@ -181,8 +207,8 @@ Function matrix
    with a wrong one. For the CR5A this covers everything under
    ``movensys_manipulator_perception/config/`` and
    ``movensys_manipulator_isaac_ros_config/config/``, and for the diffbot this covers everything under
-   ``movensys_navigation/config/``. The Oriental Motor OVR6048K1-V has no
-   gripper or perception configuration and nothing under
+   ``movensys_navigation/config/``. The Oriental Motor OVR6048K1-V and the
+   Nachi MZ07LF have no gripper or perception configuration and nothing under
    ``movensys_manipulator_isaac_ros_config/config/`` either; cuMotion only
    needs the robot's ``movensys_manipulator.xrdf``, which is shipped.
 
@@ -247,6 +273,9 @@ point for the corresponding robot model:
    * - ``ovr6048k1-v_wmx_parameters.xml``
      - Oriental Motor OVR6048K1-V
      - ``ovr6048k1-v_manipulator_config.yaml``
+   * - ``nachi_mz07_wmx_parameters.xml``
+     - Nachi MZ07LF
+     - ``nachi_mz07_manipulator_config.yaml``
    * - ``diffbot_wmx_parameters.xml``
      - Differential-drive base
      - ``diffbot_differential_config.yaml``
