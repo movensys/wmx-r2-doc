@@ -32,7 +32,7 @@
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
-    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=bcda8ffe" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=394bd6f0" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../_static/scripts/fontawesome.js?digest=a95f357e85573c9b56d5"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Dec 18, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 21, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -553,47 +553,77 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 <input checked="checked" id="sd-tab-item-3" name="sd-tab-set-1" type="radio">
 <label class="sd-tab-label" for="sd-tab-item-3">
 General x86-64</label><div class="sd-tab-content docutils">
-<p>Build a PREEMPT_RT kernel from the kernel.org vanilla source plus the
-official RT patch, then install the resulting <code class="docutils literal notranslate"><span class="pre">.deb</span></code> packages.</p>
+<p>Build a PREEMPT_RT kernel from the kernel.org vanilla source, then
+install the resulting <code class="docutils literal notranslate"><span class="pre">.deb</span></code> packages.</p>
 <p><strong>Install build dependencies:</strong></p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>update
 sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>build-essential<span class="w"> </span>libncurses-dev<span class="w"> </span>bison<span class="w"> </span>flex<span class="w"> </span>libssl-dev<span class="w"> </span><span class="se">\</span>
 <span class="w">     </span>libelf-dev<span class="w"> </span>bc<span class="w"> </span>zstd<span class="w"> </span>kmod<span class="w"> </span>cpio<span class="w"> </span>rsync<span class="w"> </span>git<span class="w"> </span>wget<span class="w"> </span>gnupg2<span class="w"> </span>rt-tests<span class="w"> </span>stress-ng
 </pre></div>
 </div>
-<p><strong>Fetch the kernel and RT patch (with signatures):</strong></p>
-<p>Not every kernel release ships a matching RT patch. Pick a <code class="docutils literal notranslate"><span class="pre">KVER</span></code> that
-has one and set <code class="docutils literal notranslate"><span class="pre">RTVER</span></code> to its revision. Browse the
-<a class="reference external" href="https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/">RT patch index</a>,
-or list the revisions available for a version from the terminal:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uname<span class="w"> </span>-r<span class="w">   </span><span class="c1"># your PC's current kernel version, e.g. 6.15.2-generic</span>
-<span class="c1"># RT patch revisions available for a kernel version (here 6.15)</span>
-wget<span class="w"> </span>-qO-<span class="w"> </span>https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/6.15/<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-oE<span class="w"> </span><span class="s1">'patch-[0-9.]+-rt[0-9]+'</span>
+<p><strong>Choose the kernel version:</strong></p>
+<div class="sd-tab-set docutils">
+<input checked="checked" id="sd-tab-item-6" name="sd-tab-set-2" type="radio">
+<label class="sd-tab-label" data-sync-group="tab" data-sync-id="kernel-mainline-rt" for="sd-tab-item-6">
+Kernel &gt;= 6.12</label><div class="sd-tab-content docutils">
+<p>Pick a release from <a class="reference external" href="https://www.kernel.org/">kernel.org</a>,
+preferably a longterm (LTS) one:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">KVER</span><span class="o">=</span><span class="m">6</span>.12.123
 </pre></div>
 </div>
-<p>Set the version you chose, then download it:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">KVER</span><span class="o">=</span><span class="m">6</span>.15<span class="w"> </span><span class="nv">RTVER</span><span class="o">=</span>rt2
-mkdir<span class="w"> </span>-p<span class="w"> </span>~/rt-build<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/rt-build
+</div>
+<input id="sd-tab-item-7" name="sd-tab-set-2" type="radio">
+<label class="sd-tab-label" data-sync-group="tab" data-sync-id="kernel-rt-patch" for="sd-tab-item-7">
+Kernel &lt; 6.12</label><div class="sd-tab-content docutils">
+<p>Pick a <code class="docutils literal notranslate"><span class="pre">KVER</span></code> that has a matching RT patch and set <code class="docutils literal notranslate"><span class="pre">RTVER</span></code> to
+its revision. Browse the
+<a class="reference external" href="https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/">RT patch index</a>,
+or list the patches for a kernel series (here 6.6):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wget<span class="w"> </span>-qO-<span class="w"> </span>https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/6.6/<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-oE<span class="w"> </span><span class="s1">'patch-[0-9.]+-rt[0-9]+'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span>-uV
+<span class="nb">export</span><span class="w"> </span><span class="nv">KVER</span><span class="o">=</span><span class="m">6</span>.6.165<span class="w"> </span><span class="nv">RTVER</span><span class="o">=</span>rt87
+</pre></div>
+</div>
+</div>
+</div>
+<p><strong>Fetch, verify, and extract the kernel:</strong></p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mkdir<span class="w"> </span>-p<span class="w"> </span>~/rt-build<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/rt-build
 wget<span class="w"> </span>-N<span class="w"> </span>https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.xz<span class="w"> </span><span class="se">\</span>
 <span class="w">        </span>https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.sign
-wget<span class="w"> </span>-N<span class="w"> </span>https://cdn.kernel.org/pub/linux/kernel/projects/rt/<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>/patch-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>-<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>.patch.xz<span class="w"> </span><span class="se">\</span>
-<span class="w">        </span>https://cdn.kernel.org/pub/linux/kernel/projects/rt/<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>/patch-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>-<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>.sign
+gpg2<span class="w"> </span>--locate-keys<span class="w"> </span>torvalds@kernel.org<span class="w"> </span>gregkh@kernel.org
+xz<span class="w"> </span>-dk<span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.xz
+gpg2<span class="w"> </span>--verify<span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.sign<span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar<span class="w">   </span><span class="c1"># "not certified" warning is normal</span>
+tar<span class="w"> </span>xf<span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>
 </pre></div>
 </div>
-<p><strong>Verify the GPG signatures:</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gpg2<span class="w"> </span>--locate-keys<span class="w"> </span>torvalds@kernel.org<span class="w"> </span>gregkh@kernel.org
-gpg2<span class="w"> </span>--locate-keys<span class="w"> </span>bigeasy@linutronix.de
-xz<span class="w"> </span>-dk<span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.xz<span class="w"> </span>patch-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>-<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>.patch.xz
-gpg2<span class="w"> </span>--verify<span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.sign<span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar
-gpg2<span class="w"> </span>--verify<span class="w"> </span>patch-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>-<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>.sign<span class="w"> </span>patch-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>-<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>.patch
+<p><strong>Add the RT code:</strong></p>
+<div class="sd-tab-set docutils">
+<input checked="checked" id="sd-tab-item-8" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" data-sync-group="tab" data-sync-id="kernel-mainline-rt" for="sd-tab-item-8">
+Kernel &gt;= 6.12</label><div class="sd-tab-content docutils">
+<p>PREEMPT_RT is already in the source. Only tag the version:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">echo</span><span class="w"> </span><span class="s2">"-rt"</span><span class="w"> </span>&gt;<span class="w"> </span>localversion-rt
 </pre></div>
 </div>
-<p>A “not certified” warning is normal.</p>
-<p><strong>Apply the patch and configure PREEMPT_RT:</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>tar<span class="w"> </span>xf<span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>
+</div>
+<input id="sd-tab-item-9" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" data-sync-group="tab" data-sync-id="kernel-rt-patch" for="sd-tab-item-9">
+Kernel &lt; 6.12</label><div class="sd-tab-content docutils">
+<p>Fetch, verify, and apply the RT patch (6.6 patches are signed by
+Clark Williams):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wget<span class="w"> </span>-N<span class="w"> </span>-P<span class="w"> </span>..<span class="w"> </span>https://cdn.kernel.org/pub/linux/kernel/projects/rt/<span class="si">${</span><span class="nv">KVER</span><span class="p">%.*</span><span class="si">}</span>/patch-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>-<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>.patch.xz<span class="w"> </span><span class="se">\</span>
+<span class="w">              </span>https://cdn.kernel.org/pub/linux/kernel/projects/rt/<span class="si">${</span><span class="nv">KVER</span><span class="p">%.*</span><span class="si">}</span>/patch-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>-<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>.patch.sign
+gpg2<span class="w"> </span>--locate-keys<span class="w"> </span>clrkwllms@kernel.org
+xz<span class="w"> </span>-dk<span class="w"> </span>../patch-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>-<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>.patch.xz
+gpg2<span class="w"> </span>--verify<span class="w"> </span>../patch-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>-<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>.patch.sign<span class="w"> </span>../patch-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>-<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>.patch
 patch<span class="w"> </span>-p1<span class="w"> </span>&lt;<span class="w"> </span>../patch-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>-<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>.patch
-cp<span class="w"> </span>/boot/config-<span class="k">$(</span>uname<span class="w"> </span>-r<span class="k">)</span><span class="w"> </span>.config
+</pre></div>
+</div>
+</div>
+</div>
+<p><strong>Configure PREEMPT_RT:</strong></p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cp<span class="w"> </span>/boot/config-<span class="k">$(</span>uname<span class="w"> </span>-r<span class="k">)</span><span class="w"> </span>.config
 make<span class="w"> </span>olddefconfig
+scripts/config<span class="w"> </span>--enable<span class="w"> </span>EXPERT<span class="w">   </span><span class="c1"># PREEMPT_RT is hidden without it</span>
 scripts/config<span class="w"> </span>--disable<span class="w"> </span>PREEMPT_VOLUNTARY<span class="w"> </span>--disable<span class="w"> </span>PREEMPT<span class="w"> </span><span class="se">\</span>
 <span class="w">               </span>--disable<span class="w"> </span>PREEMPT_DYNAMIC<span class="w"> </span>--enable<span class="w"> </span>PREEMPT_RT
 <span class="c1"># avoid distro signing-cert traps for a personal build</span>
@@ -606,11 +636,12 @@ grep<span class="w"> </span><span class="s1">'^CONFIG_PREEMPT_RT=y'</span><span 
 </div>
 <p><strong>Build and install the ``.deb`` packages, then reboot:</strong></p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>-j<span class="s2">"</span><span class="k">$(</span>nproc<span class="k">)</span><span class="s2">"</span><span class="w"> </span>bindeb-pkg
-sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span>../linux-image-*<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>*.deb<span class="w"> </span>../linux-headers-*<span class="si">${</span><span class="nv">RTVER</span><span class="si">}</span>*.deb
+sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span><span class="k">$(</span>ls<span class="w"> </span>../linux-image-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>*.deb<span class="w"> </span>../linux-headers-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>*.deb<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-v<span class="w"> </span>--<span class="w"> </span>-dbg<span class="k">)</span>
 sudo<span class="w"> </span>update-grub
 sudo<span class="w"> </span>reboot
 </pre></div>
 </div>
+<p>After the reboot, <code class="docutils literal notranslate"><span class="pre">uname</span> <span class="pre">-v</span></code> contains <code class="docutils literal notranslate"><span class="pre">PREEMPT_RT</span></code>.</p>
 <details class="sd-sphinx-override sd-dropdown sd-card sd-mb-3 sd-fade-in-slide-down">
 <summary class="sd-summary-title sd-card-header">
 <span class="sd-summary-text">Fix the NVIDIA GPU driver (only if the target has an NVIDIA GPU)</span><span class="sd-summary-state-marker sd-summary-chevron-right"><svg version="1.1" width="1.5em" height="1.5em" class="sd-octicon sd-octicon-chevron-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.72 18.78a.75.75 0 0 1 0-1.06L14.44 12 8.72 6.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l6.25 6.25a.75.75 0 0 1 0 1.06l-6.25 6.25a.75.75 0 0 1-1.06 0Z"></path></svg></span></summary><div class="sd-summary-content sd-card-body docutils">
@@ -847,7 +878,7 @@ newgrp<span class="w"> </span>docker
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Dec 18, 2026</p>
+      <p>Last updated: Dec 21, 2026</p>
     
   </div>
   <div class="movensys-footer__links">
