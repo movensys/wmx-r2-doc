@@ -79,7 +79,7 @@ joint-state and image traffic without drops:
 
    mkdir -p ~/workspaces/movensys_ws/src
    cd ~/workspaces/movensys_ws/src
-   git clone git@github.com:movensys/movensys-manipulator.git
+   git clone https://github.com/movensys/movensys-manipulator.git
 
 4. Build and start the container
 --------------------------------

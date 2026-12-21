@@ -144,8 +144,8 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 
    .. tab-item:: General x86-64
 
-      Build a PREEMPT_RT kernel from the kernel.org vanilla source plus the
-      official RT patch, then install the resulting ``.deb`` packages. 
+      Build a PREEMPT_RT kernel from the kernel.org vanilla source, then
+      install the resulting ``.deb`` packages.
 
       **Install build dependencies:**
 
@@ -155,50 +155,80 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
          sudo apt install -y build-essential libncurses-dev bison flex libssl-dev \
               libelf-dev bc zstd kmod cpio rsync git wget gnupg2 rt-tests stress-ng
 
-      **Fetch the kernel and RT patch (with signatures):**
+      **Choose the kernel version:**
 
-      Not every kernel release ships a matching RT patch. Pick a ``KVER`` that
-      has one and set ``RTVER`` to its revision. Browse the
-      `RT patch index <https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/>`__,
-      or list the revisions available for a version from the terminal:
+      .. tab-set::
+
+         .. tab-item:: Kernel >= 6.12
+            :sync: kernel-mainline-rt
+
+            Pick a release from `kernel.org <https://www.kernel.org/>`__,
+            preferably a longterm (LTS) one:
+
+            .. code-block:: bash
+
+               export KVER=6.12.123
+
+         .. tab-item:: Kernel < 6.12
+            :sync: kernel-rt-patch
+
+            Pick a ``KVER`` that has a matching RT patch and set ``RTVER`` to
+            its revision. Browse the
+            `RT patch index <https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/>`__,
+            or list the patches for a kernel series (here 6.6):
+
+            .. code-block:: bash
+
+               wget -qO- https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/6.6/ | grep -oE 'patch-[0-9.]+-rt[0-9]+' | sort -uV
+               export KVER=6.6.165 RTVER=rt87
+
+      **Fetch, verify, and extract the kernel:**
 
       .. code-block:: bash
 
-         uname -r   # your PC's current kernel version, e.g. 6.15.2-generic
-         # RT patch revisions available for a kernel version (here 6.15)
-         wget -qO- https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/6.15/ | grep -oE 'patch-[0-9.]+-rt[0-9]+'
-
-      Set the version you chose, then download it:
-
-      .. code-block:: bash
-
-         export KVER=6.15 RTVER=rt2
          mkdir -p ~/rt-build && cd ~/rt-build
          wget -N https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${KVER}.tar.xz \
                  https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${KVER}.tar.sign
-         wget -N https://cdn.kernel.org/pub/linux/kernel/projects/rt/${KVER}/patch-${KVER}-${RTVER}.patch.xz \
-                 https://cdn.kernel.org/pub/linux/kernel/projects/rt/${KVER}/patch-${KVER}-${RTVER}.sign
-
-      **Verify the GPG signatures:**
-
-      .. code-block:: bash
-
          gpg2 --locate-keys torvalds@kernel.org gregkh@kernel.org
-         gpg2 --locate-keys bigeasy@linutronix.de
-         xz -dk linux-${KVER}.tar.xz patch-${KVER}-${RTVER}.patch.xz
-         gpg2 --verify linux-${KVER}.tar.sign linux-${KVER}.tar
-         gpg2 --verify patch-${KVER}-${RTVER}.sign patch-${KVER}-${RTVER}.patch
+         xz -dk linux-${KVER}.tar.xz
+         gpg2 --verify linux-${KVER}.tar.sign linux-${KVER}.tar   # "not certified" warning is normal
+         tar xf linux-${KVER}.tar && cd linux-${KVER}
 
-      A "not certified" warning is normal.
+      **Add the RT code:**
 
-      **Apply the patch and configure PREEMPT_RT:**
+      .. tab-set::
+
+         .. tab-item:: Kernel >= 6.12
+            :sync: kernel-mainline-rt
+
+            PREEMPT_RT is already in the source. Only tag the version:
+
+            .. code-block:: bash
+
+               echo "-rt" > localversion-rt
+
+         .. tab-item:: Kernel < 6.12
+            :sync: kernel-rt-patch
+
+            Fetch, verify, and apply the RT patch (6.6 patches are signed by
+            Clark Williams):
+
+            .. code-block:: bash
+
+               wget -N -P .. https://cdn.kernel.org/pub/linux/kernel/projects/rt/${KVER%.*}/patch-${KVER}-${RTVER}.patch.xz \
+                             https://cdn.kernel.org/pub/linux/kernel/projects/rt/${KVER%.*}/patch-${KVER}-${RTVER}.patch.sign
+               gpg2 --locate-keys clrkwllms@kernel.org
+               xz -dk ../patch-${KVER}-${RTVER}.patch.xz
+               gpg2 --verify ../patch-${KVER}-${RTVER}.patch.sign ../patch-${KVER}-${RTVER}.patch
+               patch -p1 < ../patch-${KVER}-${RTVER}.patch
+
+      **Configure PREEMPT_RT:**
 
       .. code-block:: bash
 
-         tar xf linux-${KVER}.tar && cd linux-${KVER}
-         patch -p1 < ../patch-${KVER}-${RTVER}.patch
          cp /boot/config-$(uname -r) .config
          make olddefconfig
+         scripts/config --enable EXPERT   # PREEMPT_RT is hidden without it
          scripts/config --disable PREEMPT_VOLUNTARY --disable PREEMPT \
                         --disable PREEMPT_DYNAMIC --enable PREEMPT_RT
          # avoid distro signing-cert traps for a personal build
@@ -213,9 +243,11 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
       .. code-block:: bash
 
          make -j"$(nproc)" bindeb-pkg
-         sudo dpkg -i ../linux-image-*${RTVER}*.deb ../linux-headers-*${RTVER}*.deb
+         sudo dpkg -i $(ls ../linux-image-${KVER}*.deb ../linux-headers-${KVER}*.deb | grep -v -- -dbg)
          sudo update-grub
          sudo reboot
+
+      After the reboot, ``uname -v`` contains ``PREEMPT_RT``.
 
       .. dropdown:: Fix the NVIDIA GPU driver (only if the target has an NVIDIA GPU)
          :animate: fade-in-slide-down
