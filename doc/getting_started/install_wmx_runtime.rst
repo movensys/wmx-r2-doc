@@ -53,12 +53,12 @@ at the EtherCAT NIC.
    .. tab-item:: x86-64
       :sync: x86
 
-      .. button-link:: https://github.com/movensys/wmx-r2/releases/download/release-0.3/20261113_WMX3_v3.7_Linux_x86.zip
-         :color: primary
-         :shadow:
-         :class: wmx-download-btn
+      **Download WMX3** from the terminal:
 
-         Download WMX3 for x86-64
+      .. code-block:: bash
+
+         sudo apt install -y wget unzip
+         wget -N https://github.com/movensys/wmx-r2/releases/download/release-0.3/20261113_WMX3_v3.7_Linux_x86.zip
 
       **Install WMX3** — extract the archive and run the installer:
 
@@ -72,12 +72,12 @@ at the EtherCAT NIC.
    .. tab-item:: arm64
       :sync: arm64
 
-      .. button-link:: https://github.com/movensys/wmx-r2/releases/download/release-0.3/20261113_WMX3_v3.7_Linux_ARM64.zip
-         :color: primary
-         :shadow:
-         :class: wmx-download-btn
+      **Download WMX3** from the terminal:
 
-         Download WMX3 for arm64
+      .. code-block:: bash
+
+         sudo apt install -y wget unzip
+         wget -N https://github.com/movensys/wmx-r2/releases/download/release-0.3/20261113_WMX3_v3.7_Linux_ARM64.zip
 
       **Install WMX3** — extract the archive and run the installer:
 
