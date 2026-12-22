@@ -248,8 +248,9 @@ Modify ``/opt/wmx3/platform/ethercat/ec_network.def``:
 5. Configure the EtherCAT NIC
 ---------------------------------
 
-WMX3's EtherCAT platform (``ec_platform.so``) sends and receives frames through
-a NIC-driver DLL. Pick the driver that matches your transport:
+WMX3's EtherCAT platform (``ec_platform.so``) sends and receives frames either
+through a NIC-driver DLL (``Sock_raw``, ``AF_XDP``, and ``DPDK``) or through a dedicated real-time NIC kernel driver
+(``rt_*.ko``). Pick the driver that matches your transport:
 
 .. list-table::
    :header-rows: 1
@@ -267,13 +268,24 @@ a NIC-driver DLL. Pick the driver that matches your transport:
    * - ``ndd_dpdk.so``
      - DPDK poll-mode driver (kernel bypass)
      - Hugepages, NIC bound to ``vfio-pci``/``uio``
+   * - ``rt_*.ko`` (dedicated)
+     - Dedicated NIC, real-time kernel driver from wmx-nic-driver (lowest
+       latency)
+     - Tested Intel/Realtek NIC, PREEMPT_RT kernel, driver built for the
+       running kernel
    * - ``ndd_vnw.so``
      - Virtual network (no hardware)
      - None
 
 Set the driver configuration of the real-time network device (``[rtnd0]`` for the first device) in
-``/opt/wmx3/platform/ethercat/PrtTcpip.ini``. The ``UseNicDrvDll`` key selects
-the driver; each driver reads its own keys from the same section.
+``/opt/wmx3/platform/ethercat/PrtTcpip.ini``.
+
+.. tip:: **Start with sock_raw.**
+
+   ``sock_raw`` works with any NIC that Linux supports and needs no extra
+   setup, so use it for the first bring-up. Move to ``af_xdp``, ``dpdk`` or the
+   dedicated ``rt_*.ko`` driver only after the bus runs and you need lower
+   latency or jitter.
 
 .. tab-set::
 
@@ -367,6 +379,219 @@ the driver; each driver reads its own keys from the same section.
 
       Binding does not survive a reboot, so re-run ``modprobe`` and the bind
       after each boot or automate them.
+
+   .. tab-item:: dedicated (rt_*.ko)
+
+      ``rt_*.ko`` is a real-time NIC kernel driver from
+      `wmx-nic-driver <https://github.com/movensys/wmx-nic-driver>`_. It takes
+      the EtherCAT port away from Linux and gives it to WMX as a dedicated
+      port.
+
+      **Why it has the lowest latency.** The driver controls the NIC directly
+      and the port is used only by WMX, so frames skip the shared Linux network
+      stack and its jitter.
+
+      **Why it is not the default.** It is tested only on the network cards in
+      the table below and on specific kernel versions, and you must rebuild it
+      yourself every time the kernel changes.
+
+      .. list-table::
+         :header-rows: 1
+         :widths: 20 80
+
+         * - Driver
+           - Network card
+         * - ``rt_e1000``
+           - Intel 8254x (old cards)
+         * - ``rt_e1000e``
+           - Intel 8257x/8258x, I217, I218, I219
+         * - ``rt_igb``
+           - Intel 82575/82576/82580, I210, I211, I350, I354
+         * - ``rt_igc``
+           - Intel I220, I221, I225 (LM/V/I/K/IT), I226
+         * - ``rt_r8168``
+           - Realtek RTL8111/8168/8411
+         * - ``rt_r8126``
+           - Realtek RTL8126
+
+      **a. Download** the driver source on the IPC:
+
+      .. code-block:: bash
+
+         sudo apt install -y git
+         git clone https://github.com/movensys/wmx-nic-driver.git
+         cd wmx-nic-driver
+
+      **b. Check the IPC.** The kernel must be PREEMPT_RT and the network
+      card must be in the table above:
+
+      .. code-block:: bash
+
+         uname -r                        # kernel version
+         cat /proc/version               # must show PREEMPT_RT
+         lspci | grep -i ethernet        # your card must be in the table above
+
+      The driver is built against the headers of the running kernel. Select
+      the tab that matches how your kernel was installed:
+
+      .. tab-set::
+
+         .. tab-item:: Standard kernel
+
+            The kernel was installed from a package (for example the
+            PREEMPT_RT kernel from :doc:`computer_setup`). Run the setup
+            script. It installs the build tools (``make``, ``gcc``) and the
+            headers of the running kernel, and checks that they match
+            ``uname -r``:
+
+            .. code-block:: bash
+
+               sudo ./setup_wmx-nic-driver.sh   # must print "Setup OK"
+
+         .. tab-item:: Custom BSP + RT kernel
+
+            The BSP and the RT kernel were patched and built on a **host PC**
+            and then flashed to the IPC (for example Jetson). The setup script
+            cannot download headers for this kernel, so you must provide the
+            kernel build yourself.
+
+            You need these files from the kernel build that you flashed:
+
+            .. list-table::
+               :header-rows: 1
+               :widths: 30 35 35
+
+               * - File
+                 - Where on the host PC
+                 - Why
+               * - Kernel source (with your RT patches)
+                 - The kernel source folder
+                 - The driver is built against it
+               * - ``.config``
+                 - The kernel output folder
+                 - The driver must use the same kernel settings
+               * - ``Module.symvers``
+                 - The kernel output folder
+                 - Without it the driver builds but may not load
+               * - Kernel release name
+                 - ``include/config/kernel.release`` in the kernel output
+                   folder
+                 - To check that it matches the IPC
+
+            The *kernel output folder* is the folder given with ``O=`` when
+            the kernel was built. If no ``O=`` was used, it is the kernel
+            source folder. The device tree, the rootfs and the cross compiler
+            are **not** needed.
+
+            **On the host PC**, after you build the kernel that you flash:
+
+            .. code-block:: bash
+
+               KSRC=<kernel source folder>
+               KOUT=<kernel output folder>      # same as KSRC if no O= was used
+
+               tar czf ~/kernel-src.tgz -C ${KSRC} --exclude=.git .
+               cp ${KOUT}/.config        ~/kernel.config
+               cp ${KOUT}/Module.symvers ~/Module.symvers
+               cat ${KOUT}/include/config/kernel.release   # write it down
+
+            Copy ``kernel-src.tgz``, ``kernel.config`` and ``Module.symvers``
+            to the home folder on the IPC (for example with ``scp`` or a USB
+            stick).
+
+            **On the IPC**, prepare the kernel folder:
+
+            .. code-block:: bash
+
+               uname -r                          # must match kernel.release from the host PC
+
+               sudo mkdir -p /usr/src/linux-$(uname -r)
+               cd /usr/src/linux-$(uname -r)
+               sudo tar xzf ~/kernel-src.tgz
+
+               sudo make mrproper                # remove files built on the host PC
+               sudo cp ~/kernel.config  .config
+               sudo cp ~/Module.symvers .
+               sudo make modules_prepare         # build the kernel tools for the IPC
+
+               cat include/config/kernel.release # must match uname -r
+
+            If ``kernel.release`` does not match ``uname -r``, the driver will
+            not load. The name is ``<kernel version><CONFIG_LOCALVERSION><LOCALVERSION>``;
+            add the missing end part with ``LOCALVERSION``. For example, if
+            only ``+`` is missing:
+
+            .. code-block:: bash
+
+               sudo make LOCALVERSION=+ modules_prepare
+
+            Go back to the ``wmx-nic-driver`` folder and run the setup script.
+            It links the prepared kernel folder:
+
+            .. code-block:: bash
+
+               cd ~/wmx-nic-driver
+               sudo ./setup_wmx-nic-driver.sh   # must print "Setup OK"
+
+            .. tip::
+
+               Redo these steps every time you build and flash a new kernel.
+               Files from another kernel build do not work, even with the same
+               version number.
+
+      **c. Build** all drivers against the running kernel:
+
+      .. code-block:: bash
+
+         sudo ./build_wmx-nic-driver.sh
+
+      The built drivers are saved in ``releasefiles/ko/rt_*.ko``.
+
+      **d. Deploy** the drivers into WMX3. This replaces every ``rt_*.ko``
+      in ``/opt/wmx3/platform/ethercat``:
+
+      .. code-block:: bash
+
+         sudo ./deploy_wmx-nic-driver.sh
+
+      **e. Set the port location.** Find the PCI address of the EtherCAT
+      port:
+
+      .. code-block:: bash
+
+         lspci | grep -i ethernet
+
+      Write the address as ``Location`` in ``PrtTcpip.ini``. Use decimal
+      numbers separated with ``;``, and leave ``UseNicDrvDll`` out of the
+      section.
+
+      .. code-block:: ini
+
+         [rtnd0]
+         Location=2;1;0          ; x86 example: 02:00.0
+         ;Location=8;1;0;0       ; arm64 example: 0008:01:00.0
+
+      Use one ``[rtndN]`` section for each EtherCAT master. If the log says
+      the driver is not found, add ``Driver=<name>`` (``e1000``, ``e1000e``,
+      ``igb``, ``igc``, ``r8168`` or ``r8126``).
+
+      **f. Give the port back to Linux** (only when you stop using it for
+      EtherCAT). Comment out the ``Location`` line, then unbind the RT driver
+      and bind the normal Linux driver. Read the PCI address, the
+      ``Kernel driver in use`` (``rt_<driver>``) and the ``Kernel modules``
+      (normal driver) from:
+
+      .. code-block:: bash
+
+         lspci -D -k | grep -A3 -i ethernet
+
+      Example for an Intel I226 at ``0000:02:00.0``:
+
+      .. code-block:: bash
+
+         echo 0000:02:00.0 | sudo tee /sys/bus/pci/drivers/rt_igc/unbind
+         echo 0000:02:00.0 | sudo tee /sys/bus/pci/drivers/igc/bind
+         sudo rmmod rt_igc
 
    .. tab-item:: vnw
 
