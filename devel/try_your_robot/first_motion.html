@@ -318,6 +318,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../troubleshooting/troubleshooting.html">Troubleshooting</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release Notes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../licensing.html">Licensing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../about.html">About Us</a></li>
 </ul>
@@ -675,9 +676,16 @@ end effector rather than one axis, and its speeds are set in <code class="docuti
 rather than per command. Use the <code class="docutils literal notranslate"><span class="pre">/wmx/axes/start_mov</span></code> procedure
 above for stages 4A and 4B, and keyboard jogging afterwards.</p>
 <p>The key mappings are in <a class="reference internal" href="../examples/trajectory_planning.html#keyboard-jogging"><span class="std std-ref">Keyboard Jogging</span></a>. The quantities that matter
-for safety are below, as configured for the CR3A and CR5A in
+for safety are below, as configured for the CR3A, CR5A and Nachi MZ07LF in
 <code class="docutils literal notranslate"><span class="pre">movensys_manipulator_moveit_config/config/&lt;robot&gt;/servo.yaml</span></code> and in
 <code class="docutils literal notranslate"><span class="pre">keyboard_teleop</span></code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>The OVR6048K1-V <code class="docutils literal notranslate"><span class="pre">servo.yaml</span></code> has a higher speed scale
+(<code class="docutils literal notranslate"><span class="pre">scale.linear</span></code> = 0.4 m/s, <code class="docutils literal notranslate"><span class="pre">scale.rotational</span></code> = 0.8 rad/s) and
+<code class="docutils literal notranslate"><span class="pre">publish_joint_velocities:</span> <span class="pre">false</span></code>. Set these three values as in the table
+below before you jog that arm.</p>
+</div>
 <div class="pst-scrollable-table-container"><table class="table" id="id2">
 <caption><span class="caption-text">Jog speeds and steps</span><a class="headerlink" href="#id2" title="Link to this table">#</a></caption>
 <colgroup>

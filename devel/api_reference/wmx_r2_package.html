@@ -676,6 +676,7 @@ window.runMermaid = runMermaid;</script>
 <li class="toctree-l2"><a class="reference internal" href="../troubleshooting/troubleshooting.html">Troubleshooting</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release Notes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../licensing.html">Licensing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../about.html">About Us</a></li>
 </ul>
@@ -1079,6 +1080,13 @@ a lifecycle node — it is what the lifecycle manager follows.</p>
 <td><p>XML imported right after the device is created; injected by launch
 from the <code class="docutils literal notranslate"><span class="pre">wmx_param_file</span></code> argument</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">communication_start_delay_sec</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">5.0</span></code></p></td>
+<td><p>Seconds to wait after the device is created and the XML is imported,
+before EtherCAT communication starts. The DPDK driver needs this time.
+<code class="docutils literal notranslate"><span class="pre">0</span></code> turns the wait off. A negative or non-finite value stops the node
+at startup.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -1377,7 +1385,9 @@ turns the limit off.</p></td>
 <p class="admonition-title">Tip</p>
 <p><code class="docutils literal notranslate"><span class="pre">cubic</span></code> uses the joint velocities in Servo’s output, so set
 <code class="docutils literal notranslate"><span class="pre">publish_joint_velocities:</span> <span class="pre">true</span></code> in <code class="docutils literal notranslate"><span class="pre">servo.yaml</span></code>. The shipped
-<code class="docutils literal notranslate"><span class="pre">movensys-manipulator</span></code> configs do this.</p>
+<code class="docutils literal notranslate"><span class="pre">movensys-manipulator</span></code> configs for the CR3A, CR5A and Nachi MZ07LF do
+this. The OVR6048K1-V config still has <code class="docutils literal notranslate"><span class="pre">false</span></code>; set it to <code class="docutils literal notranslate"><span class="pre">true</span></code> before
+you use Servo on that arm.</p>
 </div>
 </section>
 <section id="gripper-controller">
@@ -1828,11 +1838,21 @@ not use. See <a class="reference internal" href="../try_your_robot/robot_paramet
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">cr5a_manipulator_config.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">ovr6048k1-v_manipulator_config.yaml</span></code> and
-<code class="docutils literal notranslate"><span class="pre">nachi_mz07_manipulator_config.yaml</span></code> are the same file for the CR5A, the
+<code class="docutils literal notranslate"><span class="pre">nachi_mz07_manipulator_config.yaml</span></code> have the same layout for the CR5A, the
 Oriental Motor OVR6048K1-V and the Nachi MZ07LF, without the gripper entries:
 all three arms are gripperless, so <code class="docutils literal notranslate"><span class="pre">gripper_controller</span></code> is not in
 <code class="docutils literal notranslate"><span class="pre">managed_nodes</span></code>. On a gripperless arm, drop <code class="docutils literal notranslate"><span class="pre">gripper_controller</span></code> from <code class="docutils literal notranslate"><span class="pre">managed_nodes</span></code> and
-leave <code class="docutils literal notranslate"><span class="pre">use_gripper</span></code> at <code class="docutils literal notranslate"><span class="pre">false</span></code>.</p>
+leave <code class="docutils literal notranslate"><span class="pre">use_gripper</span></code> at <code class="docutils literal notranslate"><span class="pre">false</span></code>. The CR5A file sets <code class="docutils literal notranslate"><span class="pre">stop_deceleration</span></code>,
+<code class="docutils literal notranslate"><span class="pre">max_velocity</span></code> and <code class="docutils literal notranslate"><span class="pre">max_acceleration</span></code> to <code class="docutils literal notranslate"><span class="pre">1.0</span></code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>The OVR6048K1-V and Nachi MZ07LF files still use the old
+<code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> keys (<code class="docutils literal notranslate"><span class="pre">joint_trajectory_topic</span></code>,
+<code class="docutils literal notranslate"><span class="pre">accel_ratio</span></code>, <code class="docutils literal notranslate"><span class="pre">default_velocity</span></code>, <code class="docutils literal notranslate"><span class="pre">min_step</span></code>). The node ignores them,
+so MoveIt Servo does not move these arms. Planned motion is not affected.
+To use Servo, replace the old keys with the ones in the CR3A example above,
+and set <code class="docutils literal notranslate"><span class="pre">max_velocity</span></code> and <code class="docutils literal notranslate"><span class="pre">max_acceleration</span></code> for your arm.</p>
+</div>
 </section>
 <section id="diffbot-differential-config-yaml">
 <h3>diffbot_differential_config.yaml<a class="headerlink" href="#diffbot-differential-config-yaml" title="Link to this heading">#</a></h3>

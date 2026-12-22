@@ -92,6 +92,17 @@ Build and start the container
    docker compose -f general.yaml -f wmx_r2.${CPU_ARCH}.yaml build
    docker compose -f general.yaml -f wmx_r2.${CPU_ARCH}.yaml up -d
 
+.. note::
+
+   - The container mounts ``/etc/eni`` from the host, read-only. Put your ENI
+     files there on the host. See :doc:`../try_your_robot/wmx_web_tools`.
+   - On x86-64, ``/dev/hugepages`` must exist on the host, or the container
+     does not start. Check it with ``ls -d /dev/hugepages``.
+   - The AF_XDP and DPDK network drivers work only in the Jazzy container. See
+     :ref:`the driver table <nic-driver-ros-distro>`.
+   - On arm64, the container does not use the NVIDIA runtime. WMX R2 does not
+     need a GPU.
+
 Follow the startup logs, then open a shell:
 
 .. code-block:: bash

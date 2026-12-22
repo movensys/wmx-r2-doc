@@ -318,6 +318,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../troubleshooting/troubleshooting.html">Troubleshooting</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release Notes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../licensing.html">Licensing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../about.html">About Us</a></li>
 </ul>
@@ -665,6 +666,54 @@ running kernel</p></td>
 </tbody>
 </table>
 </div>
+<div class="admonition important" id="nic-driver-ros-distro">
+<p class="admonition-title">Important</p>
+<p><strong>In the container, AF_XDP and DPDK need ROS 2 Jazzy.</strong></p>
+<p>WMX is installed on the host, but the WMX R2 launch files start the engine
+<strong>inside</strong> <code class="docutils literal notranslate"><span class="pre">wmx_r2_container</span></code>. The engine then loads the NIC driver with
+the libraries of the container, not of the host.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ndd_af_xdp.so</span></code> needs <code class="docutils literal notranslate"><span class="pre">libxdp.so.1</span></code>, and <code class="docutils literal notranslate"><span class="pre">ndd_dpdk.so</span></code> needs DPDK 24
+(<code class="docutils literal notranslate"><span class="pre">librte_ethdev.so.24</span></code>). Ubuntu 24.04 (Jazzy) has these packages. Ubuntu
+22.04 (Humble) does not.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 30.0%" />
+<col style="width: 30.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Driver</p></th>
+<th class="head"><p>Jazzy container</p></th>
+<th class="head"><p>Humble container</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ndd_sock_raw.so</span></code></p></td>
+<td><p>Yes</p></td>
+<td><p>Yes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ndd_af_xdp.so</span></code></p></td>
+<td><p>Yes</p></td>
+<td><p>No</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ndd_dpdk.so</span></code></p></td>
+<td><p>Yes</p></td>
+<td><p>No</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">rt_*.ko</span></code> (dedicated)</p></td>
+<td><p>Yes</p></td>
+<td><p>Yes</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The Jazzy image already includes the libraries. On Humble, use <code class="docutils literal notranslate"><span class="pre">sock_raw</span></code>
+or a dedicated <code class="docutils literal notranslate"><span class="pre">rt_*.ko</span></code> driver.</p>
+<p>The install commands in the tabs below are for the <strong>host</strong>, and need Ubuntu
+24.04. Use them when you start the engine on the host, for example with
+<code class="docutils literal notranslate"><span class="pre">wmx3-start-engine</span></code>. For DPDK, the host also needs the <code class="docutils literal notranslate"><span class="pre">dpdk</span></code> package
+for <code class="docutils literal notranslate"><span class="pre">dpdk-devbind.py</span></code>.</p>
+</div>
 <p>Set the driver configuration of the real-time network device (<code class="docutils literal notranslate"><span class="pre">[rtnd0]</span></code> for the first device) in
 <code class="docutils literal notranslate"><span class="pre">/opt/wmx3/platform/ethercat/PrtTcpip.ini</span></code>.</p>
 <div class="admonition tip">
@@ -733,6 +782,8 @@ NIC to a userspace driver <strong>before</strong> starting the WMX3 engine.</p>
 grep<span class="w"> </span>-i<span class="w"> </span>hugepages_<span class="w"> </span>/proc/meminfo<span class="w">         </span><span class="c1"># expect HugePages_Total: 1024</span>
 </pre></div>
 </div>
+<p>On x86-64, the container mounts <code class="docutils literal notranslate"><span class="pre">/dev/hugepages</span></code> from the host. The
+arm64 compose file does not mount it.</p>
 <p>Bind the EtherCAT NIC to <code class="docutils literal notranslate"><span class="pre">vfio-pci</span></code> (find the PCI address with
 <code class="docutils literal notranslate"><span class="pre">dpdk-devbind.py</span> <span class="pre">--status</span></code>; pick a port that is not your management
 link, because the bound interface disappears from the kernel):</p>
@@ -752,6 +803,10 @@ chosen by id, pinned deterministically with an EAL allowlist:</p>
 </div>
 <p>Binding does not survive a reboot, so re-run <code class="docutils literal notranslate"><span class="pre">modprobe</span></code> and the bind
 after each boot or automate them.</p>
+<p>DPDK needs time to set up the port before communication starts. The
+engine node waits 5 seconds for this by default; see
+<code class="docutils literal notranslate"><span class="pre">communication_start_delay_sec</span></code> in
+<a class="reference internal" href="../api_reference/wmx_r2_package.html"><span class="doc">wmx_r2_package</span></a>.</p>
 </div>
 <input id="sd-tab-item-9" name="sd-tab-set-3" type="radio">
 <label class="sd-tab-label" for="sd-tab-item-9">

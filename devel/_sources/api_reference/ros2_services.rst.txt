@@ -201,9 +201,9 @@ axes.
 /wmx/engine/set_engine
 ^^^^^^^^^^^^^^^^^^^^^^
 
-``data: true`` creates the WMX3 device, imports ``wmx_param_file_path``, and
-starts communication; if the device already exists it only starts
-communication. ``data: false`` stops the engine and closes the device; the
+``data: true`` creates the WMX3 device, imports ``wmx_param_file_path``, waits
+``communication_start_delay_sec`` (5 s by default), and starts communication;
+if the device already exists it starts communication without the wait. ``data: false`` stops the engine and closes the device; the
 lifecycle manager takes the managed nodes down after three failed status
 sweeps, about ``3 × discovery_period``.
 

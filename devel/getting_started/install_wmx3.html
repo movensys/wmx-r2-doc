@@ -318,6 +318,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../troubleshooting/troubleshooting.html">Troubleshooting</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release Notes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../licensing.html">Licensing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../about.html">About Us</a></li>
 </ul>
@@ -483,6 +484,19 @@ docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> 
 docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>general.yaml<span class="w"> </span>-f<span class="w"> </span>wmx_r2.<span class="si">${</span><span class="nv">CPU_ARCH</span><span class="si">}</span>.yaml<span class="w"> </span>build
 docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>general.yaml<span class="w"> </span>-f<span class="w"> </span>wmx_r2.<span class="si">${</span><span class="nv">CPU_ARCH</span><span class="si">}</span>.yaml<span class="w"> </span>up<span class="w"> </span>-d
 </pre></div>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ul class="simple">
+<li><p>The container mounts <code class="docutils literal notranslate"><span class="pre">/etc/eni</span></code> from the host, read-only. Put your ENI
+files there on the host. See <a class="reference internal" href="../try_your_robot/wmx_web_tools.html"><span class="doc">WMX Web Tools (WOS, NetConfigurator, MotionScope)</span></a>.</p></li>
+<li><p>On x86-64, <code class="docutils literal notranslate"><span class="pre">/dev/hugepages</span></code> must exist on the host, or the container
+does not start. Check it with <code class="docutils literal notranslate"><span class="pre">ls</span> <span class="pre">-d</span> <span class="pre">/dev/hugepages</span></code>.</p></li>
+<li><p>The AF_XDP and DPDK network drivers work only in the Jazzy container. See
+<a class="reference internal" href="install_wmx_runtime.html#nic-driver-ros-distro"><span class="std std-ref">the driver table</span></a>.</p></li>
+<li><p>On arm64, the container does not use the NVIDIA runtime. WMX R2 does not
+need a GPU.</p></li>
+</ul>
 </div>
 <p>Follow the startup logs, then open a shell:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>logs<span class="w"> </span>wmx_r2_container<span class="w"> </span>-f

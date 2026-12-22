@@ -676,6 +676,7 @@ window.runMermaid = runMermaid;</script>
 <li class="toctree-l2"><a class="reference internal" href="../troubleshooting/troubleshooting.html">Troubleshooting</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release Notes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../licensing.html">Licensing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../about.html">About Us</a></li>
 </ul>
@@ -1021,9 +1022,9 @@ services, <code class="docutils literal notranslate"><span class="pre">success</
 axes.</p>
 <section id="wmx-engine-set-engine">
 <h3>/wmx/engine/set_engine<a class="headerlink" href="#wmx-engine-set-engine" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">data:</span> <span class="pre">true</span></code> creates the WMX3 device, imports <code class="docutils literal notranslate"><span class="pre">wmx_param_file_path</span></code>, and
-starts communication; if the device already exists it only starts
-communication. <code class="docutils literal notranslate"><span class="pre">data:</span> <span class="pre">false</span></code> stops the engine and closes the device; the
+<p><code class="docutils literal notranslate"><span class="pre">data:</span> <span class="pre">true</span></code> creates the WMX3 device, imports <code class="docutils literal notranslate"><span class="pre">wmx_param_file_path</span></code>, waits
+<code class="docutils literal notranslate"><span class="pre">communication_start_delay_sec</span></code> (5 s by default), and starts communication;
+if the device already exists it starts communication without the wait. <code class="docutils literal notranslate"><span class="pre">data:</span> <span class="pre">false</span></code> stops the engine and closes the device; the
 lifecycle manager takes the managed nodes down after three failed status
 sweeps, about <code class="docutils literal notranslate"><span class="pre">3</span> <span class="pre">×</span> <span class="pre">discovery_period</span></code>.</p>
 <p>The engine node already does all of this by itself at startup, so a normal

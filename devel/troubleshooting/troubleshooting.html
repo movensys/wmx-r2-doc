@@ -51,7 +51,7 @@
     <link rel="author" title="About these documents" href="../about.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Licensing" href="../licensing.html" />
+    <link rel="next" title="Release Notes" href="../release_notes.html" />
     <link rel="prev" title="Support" href="../support.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -318,6 +318,7 @@
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Troubleshooting</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release Notes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../licensing.html">Licensing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../about.html">About Us</a></li>
 </ul>
@@ -603,6 +604,17 @@ folder</p></li>
 errors in the log)</p></li>
 <li><p>Verify servo drives are properly daisy-chained (IN port to OUT port)</p></li>
 <li><p>Remove any IP address from the EtherCAT network interface</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">ndd_af_xdp.so</span></code> or <code class="docutils literal notranslate"><span class="pre">ndd_dpdk.so</span></code>, check that the container has the
+libraries the driver needs. The command must print nothing:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wros<span class="w"> </span>ldd<span class="w"> </span>/opt/wmx3/platform/ethercat/ndd_dpdk.so<span class="w"> </span><span class="s1">'|'</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'"not found"'</span>
+</pre></div>
+</div>
+<p>Missing libraries mean a Humble image, or a Jazzy image that is too old and
+must be rebuilt. See <a class="reference internal" href="../getting_started/install_wmx_runtime.html#nic-driver-ros-distro"><span class="std std-ref">the driver table</span></a>.</p>
+</li>
+<li><p>With the DPDK driver, keep <code class="docutils literal notranslate"><span class="pre">communication_start_delay_sec</span></code> on
+<code class="docutils literal notranslate"><span class="pre">wmx_engine_node</span></code> at its default of 5 seconds, or raise it. A normal start
+therefore takes a few seconds before the state becomes <code class="docutils literal notranslate"><span class="pre">Communicating</span></code></p></li>
 <li><p>Check the WMX engine status:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wros<span class="w"> </span>ros2<span class="w"> </span>service<span class="w"> </span>call<span class="w"> </span>/wmx/engine/get_engine_status<span class="w"> </span>std_srvs/srv/Trigger
 </pre></div>
@@ -718,6 +730,43 @@ release with the fix removes the need for this.</p>
 </li>
 </ol>
 </section>
+<section id="moveit-servo-runs-but-the-robot-does-not-move">
+<h2>MoveIt Servo Runs but the Robot Does Not Move<a class="headerlink" href="#moveit-servo-runs-but-the-robot-does-not-move" title="Link to this heading">#</a></h2>
+<p><strong>Symptom:</strong> <code class="docutils literal notranslate"><span class="pre">servo_node</span></code> publishes on
+<code class="docutils literal notranslate"><span class="pre">/movensys_manipulator_arm_controller/joint_trajectory</span></code>, but the arm stays
+still. No error is shown. Planned motion works.</p>
+<p><strong>Solutions:</strong></p>
+<ul>
+<li><p>Check which topic the controller reads:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wros<span class="w"> </span>ros2<span class="w"> </span>param<span class="w"> </span>get<span class="w"> </span>/joint_position_controller<span class="w"> </span>joint_position_topic
+</pre></div>
+</div>
+<p>If it answers <code class="docutils literal notranslate"><span class="pre">/joint_position_topic/no_param</span></code>, the robot YAML still uses
+the old key <code class="docutils literal notranslate"><span class="pre">joint_trajectory_topic</span></code>. Rename it to
+<code class="docutils literal notranslate"><span class="pre">joint_position_topic</span></code> and restart. See
+<a class="reference internal" href="../api_reference/wmx_r2_package.html#joint-position-controller"><span class="std std-ref">joint_position_controller</span></a>.</p>
+</li>
+<li><p>Check that no planned goal is running. Servo commands are dropped while a
+goal runs.</p></li>
+</ul>
+</section>
+<section id="container-does-not-start-or-build">
+<h2>Container Does Not Start or Build<a class="headerlink" href="#container-does-not-start-or-build" title="Link to this heading">#</a></h2>
+<p><strong>Symptom:</strong> <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">compose</span> <span class="pre">up</span></code> or <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">compose</span> <span class="pre">build</span></code> fails for
+<code class="docutils literal notranslate"><span class="pre">wmx_r2_container</span></code>.</p>
+<p><strong>Solutions:</strong></p>
+<ul>
+<li><p>An error about <code class="docutils literal notranslate"><span class="pre">/dev/hugepages</span></code> on x86-64 means the folder is missing on
+the host. Mount it, then start the container again:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>/dev/hugepages
+sudo<span class="w"> </span>mount<span class="w"> </span>-t<span class="w"> </span>hugetlbfs<span class="w"> </span>nodev<span class="w"> </span>/dev/hugepages
+</pre></div>
+</div>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Unable</span> <span class="pre">to</span> <span class="pre">locate</span> <span class="pre">package</span> <span class="pre">librte-ethdev24</span></code> on Humble means your <code class="docutils literal notranslate"><span class="pre">wmx-r2</span></code>
+copy is too old. Update it: the packages are now installed only on Jazzy.</p></li>
+</ul>
+</section>
 <section id="gripper-not-responding">
 <h2>Gripper Not Responding<a class="headerlink" href="#gripper-not-responding" title="Link to this heading">#</a></h2>
 <p><strong>Symptom:</strong> Gripper open/close service calls succeed but the gripper
@@ -825,11 +874,11 @@ issue on the project repository.</p>
       </div>
     </a>
     <a class="right-next"
-       href="../licensing.html"
+       href="../release_notes.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Licensing</p>
+        <p class="prev-next-title">Release Notes</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

@@ -208,7 +208,7 @@ const runMermaid = async (rerun) => {
                                     // Apply zoom to the now-rendered diagram, matching
                                     // the decoration visible diagrams receive.
                                     if (true) {
-                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-b66f7caa-1a18-4bf4-826e-baa139498f7f]").select(function() {
+                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-3ae469ae-0941-4866-b7ad-3e0f5f9f1741]").select(function() {
                                             return this.querySelector("svg");
                                         }));
                                     }
@@ -234,7 +234,7 @@ const runMermaid = async (rerun) => {
     if (true) {
         const mermaids_to_add_zoom = 1 === -1 ? mermaids_active.length : 1;
         if(mermaids_to_add_zoom > 0) {
-            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-b66f7caa-1a18-4bf4-826e-baa139498f7f]").select(function() {
+            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-3ae469ae-0941-4866-b7ad-3e0f5f9f1741]").select(function() {
                 return this.querySelector("svg");
             });
             // Wait until every active (visible) diagram has rendered. Deferred
@@ -677,6 +677,7 @@ window.runMermaid = runMermaid;</script>
 <li class="toctree-l2"><a class="reference internal" href="../troubleshooting/troubleshooting.html">Troubleshooting</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release Notes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../licensing.html">Licensing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../about.html">About Us</a></li>
 </ul>
@@ -782,7 +783,7 @@ visuals with the real WMX runtime), and <strong>real</strong> base control.</p>
 <section id="architecture">
 <h2>Architecture<a class="headerlink" href="#architecture" title="Link to this heading">#</a></h2>
 <figure class="align-default" id="id3">
-<pre data-zoom-id="id-b66f7caa-1a18-4bf4-826e-baa139498f7f" class="mermaid">
+<pre data-zoom-id="id-3ae469ae-0941-4866-b7ad-3e0f5f9f1741" class="mermaid">
         flowchart LR
     GOAL[&quot;Goal pose&lt;br/&gt;(RViz / action)&quot;]
     NAV2[&quot;Nav2 servers&lt;br/&gt;planner · controller · BT&quot;]
