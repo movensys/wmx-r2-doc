@@ -58,13 +58,13 @@ at the EtherCAT NIC.
       .. code-block:: bash
 
          sudo apt install -y wget unzip
-         wget -N https://github.com/movensys/wmx-r2/releases/download/release-0.3/20261113_WMX3_v3.7_Linux_x86.zip
+         wget -N https://github.com/movensys/wmx-r2-doc/releases/download/wmx3-release-0.4/20261222_WMX3_v3.7_Linux_x86.zip
 
       **Install WMX3** — extract the archive and run the installer:
 
       .. code-block:: bash
 
-         unzip 20261113_WMX3_v3.7_Linux_x86.zip
+         unzip 20261222_WMX3_v3.7_Linux_x86.zip
          sudo dpkg -i wmx3-installer_x86.deb
          sudo dpkg -i wmx3-robot-installer_x86.deb
 
@@ -77,13 +77,13 @@ at the EtherCAT NIC.
       .. code-block:: bash
 
          sudo apt install -y wget unzip
-         wget -N https://github.com/movensys/wmx-r2/releases/download/release-0.3/20261113_WMX3_v3.7_Linux_ARM64.zip
+         wget -N https://github.com/movensys/wmx-r2-doc/releases/download/wmx3-release-0.4/20261222_WMX3_v3.7_Linux_ARM64.zip
 
       **Install WMX3** — extract the archive and run the installer:
 
       .. code-block:: bash
 
-         unzip 20261113_WMX3_v3.7_Linux_ARM64.zip
+         unzip 20261222_WMX3_v3.7_Linux_ARM64.zip
          sudo dpkg -i wmx3-installer_arm64.deb
          sudo dpkg -i wmx3-robot-installer_arm64.deb 
 
