@@ -346,5 +346,6 @@ Where to go next
    integration/integration
    api_reference/api_reference
    support
+   release_notes
    licensing
    about

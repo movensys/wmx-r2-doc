@@ -292,6 +292,12 @@ a lifecycle node — it is what the lifecycle manager follows.
      - ``""``
      - XML imported right after the device is created; injected by launch
        from the ``wmx_param_file`` argument
+   * - ``communication_start_delay_sec``
+     - ``5.0``
+     - Seconds to wait after the device is created and the XML is imported,
+       before EtherCAT communication starts. The DPDK driver needs this time.
+       ``0`` turns the wait off. A negative or non-finite value stops the node
+       at startup.
 
 Services: ``/wmx/engine/set_engine``, ``set_communication``,
 ``get_engine_status``, ``import_and_set_all``, ``get_axis_param``.
@@ -538,7 +544,9 @@ stream is open or stopping, it publishes ``true`` on
 
    ``cubic`` uses the joint velocities in Servo's output, so set
    ``publish_joint_velocities: true`` in ``servo.yaml``. The shipped
-   ``movensys-manipulator`` configs do this.
+   ``movensys-manipulator`` configs for the CR3A, CR5A and Nachi MZ07LF do
+   this. The OVR6048K1-V config still has ``false``; set it to ``true`` before
+   you use Servo on that arm.
 
 gripper_controller
 ^^^^^^^^^^^^^^^^^^
@@ -923,11 +931,21 @@ cr3a_manipulator_config.yaml
        discovery_period: 1.0
 
 ``cr5a_manipulator_config.yaml``, ``ovr6048k1-v_manipulator_config.yaml`` and
-``nachi_mz07_manipulator_config.yaml`` are the same file for the CR5A, the
+``nachi_mz07_manipulator_config.yaml`` have the same layout for the CR5A, the
 Oriental Motor OVR6048K1-V and the Nachi MZ07LF, without the gripper entries:
 all three arms are gripperless, so ``gripper_controller`` is not in
 ``managed_nodes``. On a gripperless arm, drop ``gripper_controller`` from ``managed_nodes`` and
-leave ``use_gripper`` at ``false``.
+leave ``use_gripper`` at ``false``. The CR5A file sets ``stop_deceleration``,
+``max_velocity`` and ``max_acceleration`` to ``1.0``.
+
+.. warning::
+
+   The OVR6048K1-V and Nachi MZ07LF files still use the old
+   ``joint_position_controller`` keys (``joint_trajectory_topic``,
+   ``accel_ratio``, ``default_velocity``, ``min_step``). The node ignores them,
+   so MoveIt Servo does not move these arms. Planned motion is not affected.
+   To use Servo, replace the old keys with the ones in the CR3A example above,
+   and set ``max_velocity`` and ``max_acceleration`` for your arm.
 
 diffbot_differential_config.yaml
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

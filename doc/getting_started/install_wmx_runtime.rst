@@ -277,6 +277,46 @@ through a NIC-driver DLL (``Sock_raw``, ``AF_XDP``, and ``DPDK``) or through a d
      - Virtual network (no hardware)
      - None
 
+.. _nic-driver-ros-distro:
+
+.. important:: **In the container, AF_XDP and DPDK need ROS 2 Jazzy.**
+
+   WMX is installed on the host, but the WMX R2 launch files start the engine
+   **inside** ``wmx_r2_container``. The engine then loads the NIC driver with
+   the libraries of the container, not of the host.
+
+   ``ndd_af_xdp.so`` needs ``libxdp.so.1``, and ``ndd_dpdk.so`` needs DPDK 24
+   (``librte_ethdev.so.24``). Ubuntu 24.04 (Jazzy) has these packages. Ubuntu
+   22.04 (Humble) does not.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 40 30 30
+
+      * - Driver
+        - Jazzy container
+        - Humble container
+      * - ``ndd_sock_raw.so``
+        - Yes
+        - Yes
+      * - ``ndd_af_xdp.so``
+        - Yes
+        - No
+      * - ``ndd_dpdk.so``
+        - Yes
+        - No
+      * - ``rt_*.ko`` (dedicated)
+        - Yes
+        - Yes
+
+   The Jazzy image already includes the libraries. On Humble, use ``sock_raw``
+   or a dedicated ``rt_*.ko`` driver.
+
+   The install commands in the tabs below are for the **host**, and need Ubuntu
+   24.04. Use them when you start the engine on the host, for example with
+   ``wmx3-start-engine``. For DPDK, the host also needs the ``dpdk`` package
+   for ``dpdk-devbind.py``.
+
 Set the driver configuration of the real-time network device (``[rtnd0]`` for the first device) in
 ``/opt/wmx3/platform/ethercat/PrtTcpip.ini``.
 
@@ -356,6 +396,9 @@ Set the driver configuration of the real-time network device (``[rtnd0]`` for th
          echo 1024 | sudo tee /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages
          grep -i hugepages_ /proc/meminfo         # expect HugePages_Total: 1024
 
+      On x86-64, the container mounts ``/dev/hugepages`` from the host. The
+      arm64 compose file does not mount it.
+
       Bind the EtherCAT NIC to ``vfio-pci`` (find the PCI address with
       ``dpdk-devbind.py --status``; pick a port that is not your management
       link, because the bound interface disappears from the kernel):
@@ -379,6 +422,11 @@ Set the driver configuration of the real-time network device (``[rtnd0]`` for th
 
       Binding does not survive a reboot, so re-run ``modprobe`` and the bind
       after each boot or automate them.
+
+      DPDK needs time to set up the port before communication starts. The
+      engine node waits 5 seconds for this by default; see
+      ``communication_start_delay_sec`` in
+      :doc:`../api_reference/wmx_r2_package`.
 
    .. tab-item:: dedicated (rt_*.ko)
 
