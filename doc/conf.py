@@ -12,6 +12,7 @@ extensions = [
     'sphinx.ext.todo',       # TODO directives
     'sphinxcontrib.mermaid', # Mermaid diagram support
     'sphinx_design',         # Tabs, cards, grids
+    'sphinx_copybutton',     # Copy icon on code blocks
 ]
 
 # Markdown support
