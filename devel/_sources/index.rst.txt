@@ -1,31 +1,29 @@
 WMX R2 Documentation
 =======================
 
-**From AI decision to precision motion. All on one chip.**
+**All on one chip: from AI decision to precision motion.**
 
-WMX R2 gives Physical AI robots the real-time motion control they need. The AI
-decides what the robot should do. WMX R2 makes the robot do it with precise
+The AI decides what the robot should do and WMX R2 gives Physical AI robots 
+the real-time motion control they need. WMX R2 makes the robot do it with precise
 and repeatable motion. Both run on the same chip, and WMX R2 talks to the
 servo drives over EtherCAT, the industrial network that most servo drives
-already support.
+already support. With no external controller in between, an AI decision reaches
+the servos by the shortest path, so one chip is not only simpler to build but
+also performs better.
 
 
 One-Chip Physical AI
 --------------------------------------------------------------------
 
-Every Physical AI robot works in a loop of three steps. It **sees** the world
-through cameras and sensors. It **thinks** about what to do with AI models.
-Then it **acts** by moving its joints or wheels.
-
-Modern chips are now powerful enough to run the seeing and thinking parts. AI
-models are ready too. The missing piece has been the acting part. Robot motion
+Modern chips are now powerful enough to run the **seeing** and **thinking** parts.
+The missing piece has been the **acting** part. Robot motion
 must happen on a strict schedule, often every millisecond, and the AI computer
-could not guarantee that. So most robots still need a separate motion
-controller box.
-
-WMX R2 fills that gap. It runs real-time motion control as software on the same
+could not guarantee that. 
+**WMX R2 fills that gap**. It runs real-time motion control as software on the same
 chip as the AI. Seeing, thinking and acting all happen on one chip. We call this
-**One-Chip Physical AI**.
+**One-Chip Physical AI**. 
+WMX R2 is pure software. It runs on both x86-64 and arm64 chips with real-time
+Linux. You can use an industrial PC, a developer kit or even a laptop.
 
 .. figure:: /_static/images/WMX_R2_One_Chip.png
    :alt: WMX R2: One-Chip Physical AI
@@ -35,8 +33,8 @@ chip as the AI. Seeing, thinking and acting all happen on one chip. We call this
    One-Chip Physical AI. The AI and WMX R2 share one chip (CPU, GPU and NPU)
    and control robots, servos and I/O over EtherCAT.
 
-
-See WMX R2 in action:
+See WMX R2 in action
+--------------------------------------------------------------------
 
 .. raw:: html
 
@@ -58,36 +56,6 @@ See WMX R2 in action:
              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
              allowfullscreen></iframe>
    </div>
-
-
-From AI decision to servo
---------------------------------------------------------------------
-
-WMX R2 is the *act* step of the loop. The AI decides where the robot should go.
-WMX R2 works out how each joint must move to get there. Then it sends a new
-command to every servo on every cycle, right on time.
-
-.. figure:: /_static/images/WMX_R2_Physical_AI_Pipeline.png
-   :alt: WMX R2: One-Chip Physical AI
-   :align: center
-   :width: 100%
-
-.. figure:: /_static/images/AI_Decision_Servo_WMX-R2_Workflow.png
-   :alt: From AI decision to servo through WMX R2
-   :align: center
-   :width: 70%
-
-   From AI decision to servo. WMX R2 computes the robot kinematics and path
-   inside the real-time loop, every cycle.
-
-Inside one chip, the work is shared. The GPU and NPU are built for AI, so they
-take care of seeing, thinking and planning. WMX R2 runs on a few CPU cores that
-are kept just for motion. Nothing else runs there, so the servos get their
-commands on time even when the AI is busy. You can also keep the AI tools you
-already like. Use the robotics software that comes with your chip or build with
-open-source ROS 2 packages. Either way, WMX R2 takes the plan from the AI and
-turns it into motion.
-
 
 One architecture for any device
 --------------------------------------------------------------------
@@ -129,32 +97,6 @@ This saves a lot of engineering time. You do not build a new controller for
 each machine. You fill in the files and start testing. See
 :doc:`try_your_robot/index` to set them up for your robot.
 
-
-Why one chip
---------------------------------------------------------------------
-
-Putting everything on one chip makes a robot simpler to build and to own.
-
-* **Fewer boxes.** One computer does the job of an AI PC and a motion
-  controller.
-* **Less wiring.** A single EtherCAT cable runs from the computer to the servo
-  drives.
-* **Faster response.** The AI decision goes straight to the servos. It does not
-  pass through another controller first.
-* **Easier upkeep.** There is one system to install, update and maintain.
-
-.. figure:: /_static/images/one_ipc.png
-   :alt: Conventional motion control versus WMX software motion on a single PC
-   :align: center
-   :width: 100%
-
-   Left: a conventional setup needs a separate motion controller. Right: WMX
-   drives the servos directly from the same chip that runs the AI.
-
-WMX R2 is pure software. It runs on both x86-64 and arm64 chips with real-time
-Linux. You can use an industrial PC, a developer kit or even a laptop. The same
-software and the same setup work on all of them.
-
 Free to start with
 --------------------------------------------------------------------
 
@@ -163,13 +105,6 @@ engine runs **free in 6-hour sessions**, renewed by restarting the engine. That
 is enough to commission a machine, work through the examples, and develop and
 test a complete application. A commercial license lifts the session time limit, and is what
 production use requires.
-
-The ROS 2 interface is open source under the MIT license. It handles the
-timing-sensitive step: smoothing trajectories, coordinating joints and emitting
-commands at the rate servo drivers expect. It runs on the WMX motion engine,
-which keeps motion on a deterministic cycle and exposes more than 200 APIs for
-trajectory conversion, EtherCAT, I/O and engine control. The WMX engine, its SDK and
-its binaries are proprietary of `Movensys <https://movensys.com/>`_. :doc:`licensing` sets out the boundary.
 
 Bring modern robotics capability to industrial-grade motion
 --------------------------------------------------------------------
@@ -229,38 +164,6 @@ See :doc:`examples/examples` to run these scenarios from start to finish.
    WMX R2 architecture overview.
 
 
-Integrate with the most popular ROS 2 ecosystem you already use
--------------------------------------------------------------------------
-
-WMX R2 works with the widely popular projects of the ROS 2 ecosystem, so an
-industrial machine can reuse what the robotics community already builds:
-
-.. list-table::
-   :header-rows: 1
-   :widths: 30 70
-
-   * - Project
-     - What it is popular for
-   * - `MoveIt2 <https://moveit.ai/>`_
-     - Manipulator motion planning
-   * - `Nav2 <https://nav2.org/>`_
-     - Mobile robot navigation
-   * - `ros2_control <https://control.ros.org/>`_
-     - Hardware interface and controller management
-   * - `Intel OpenVINO <https://docs.openvino.ai/2026/index.html>`_
-     - Optimized inference on Intel XPU and integrated accelerators
-   * - `NVIDIA Isaac Sim <https://developer.nvidia.com/isaac/sim>`_ and
-       `Gazebo <https://gazebosim.org/>`_
-     - Simulation and hardware-in-the-loop testing
-   * - `NVIDIA Isaac ROS <https://developer.nvidia.com/isaac/ros>`_
-     - NVIDIA GPU accelerated perception and control
-   * - `YOLO <https://docs.ultralytics.com/>`_
-     - Real-time object detection
-   * - `Gemma <https://ai.google.dev/gemma>`_ and other multimodal LLMs and VLMs
-     - Natural language task specification and high-level reasoning
-
-
-
 Take robotics from the laboratory to the production floor
 --------------------------------------------------------------------
 
@@ -271,6 +174,8 @@ keeps the ROS 2 development workflow and adds what production needs:
 deterministic cycle timing, servo-level error handling and direct access to the
 drives.
 
+
+.. _index-tracking-error:
 
 Cut tracking error by 85% against an external controller
 --------------------------------------------------------------------

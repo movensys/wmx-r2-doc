@@ -211,7 +211,7 @@ const runMermaid = async (rerun) => {
                                     // Apply zoom to the now-rendered diagram, matching
                                     // the decoration visible diagrams receive.
                                     if (true) {
-                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-6574b4dc-5dc0-4b5e-9694-f14c93dfeb73]").select(function() {
+                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-0e2587cd-a7d6-4236-9bd7-766d03bf6ab0]").select(function() {
                                             return this.querySelector("svg");
                                         }));
                                     }
@@ -237,7 +237,7 @@ const runMermaid = async (rerun) => {
     if (true) {
         const mermaids_to_add_zoom = 1 === -1 ? mermaids_active.length : 1;
         if(mermaids_to_add_zoom > 0) {
-            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-6574b4dc-5dc0-4b5e-9694-f14c93dfeb73]").select(function() {
+            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-0e2587cd-a7d6-4236-9bd7-766d03bf6ab0]").select(function() {
                 return this.querySelector("svg");
             });
             // Wait until every active (visible) diagram has rendered. Deferred
@@ -659,6 +659,7 @@ window.runMermaid = runMermaid;</script>
 <li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html">MoveIt2 Motion Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="cumotion_integration.html">Isaac cuMotion Accelerated Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html">Nav2 Navigation (Mobile Base)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html">WMX3 Robot Option</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_planner.html">Custom Planner Integration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_application.html">Building Custom Applications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="intelligence_integration.html">Natural-Language and Vision Control (VLM / LLM)</a></li>
@@ -765,45 +766,40 @@ document.addEventListener("DOMContentLoaded", function() {
                   
   <section id="integration-scenarios">
 <h1>Integration Scenarios<a class="headerlink" href="#integration-scenarios" title="Link to this heading">#</a></h1>
-<p>WMX R2 supports motion-planning backends for both robot arms (MoveIt2, Isaac
-cuMotion) and mobile bases (Nav2), and can be extended with custom planners and
-standalone applications.</p>
+<p>WMX R2 works with motion planners for robot arms (MoveIt2, Isaac cuMotion) and
+mobile bases (Nav2). It can also move an arm with no planner at all (WMX3 Robot
+Option), and you can connect your own planner or application.</p>
 <p class="rubric">Planning Backend Selection</p>
 <p>Use the decision tree below to find the right integration for your use case,
 then follow the corresponding guide.</p>
 <figure class="align-default" id="id1">
-<pre data-zoom-id="id-6574b4dc-5dc0-4b5e-9694-f14c93dfeb73" class="mermaid">
+<pre data-zoom-id="id-0e2587cd-a7d6-4236-9bd7-766d03bf6ab0" class="mermaid">
         %%{init: {&quot;theme&quot;: &quot;base&quot;, &quot;themeVariables&quot;: {&quot;primaryColor&quot;: &quot;#2563eb&quot;, &quot;primaryTextColor&quot;: &quot;#0f172a&quot;, &quot;primaryBorderColor&quot;: &quot;#1e40af&quot;, &quot;lineColor&quot;: &quot;#475569&quot;, &quot;fontSize&quot;: &quot;14px&quot;, &quot;edgeLabelBackground&quot;: &quot;#f1f5f9&quot;, &quot;tertiaryColor&quot;: &quot;#f1f5f9&quot;}}}%%
 flowchart TD
     START([&quot; What do I need? &quot;])
 
     Q0{{&quot;Robot arm or&lt;br/&gt;mobile base?&quot;}}
-    Q1{{&quot;NVIDIA GPU with&lt;br/&gt;CUDA available?&quot;}}
-    Q2{{&quot;Need vision / 3D&lt;br/&gt;obstacle avoidance?&quot;}}
-    Q3{{&quot;Custom planning&lt;br/&gt;algorithm?&quot;}}
-    Q4{{&quot;Standalone&lt;br/&gt;ROS2 app?&quot;}}
+    Q1{{&quot;Who plans&lt;br/&gt;the motion?&quot;}}
+    Q2{{&quot;NVIDIA GPU, and&lt;br/&gt;GPU planning or Nvblox&lt;br/&gt;obstacle avoidance?&quot;}}
 
     R_NAV[&quot;**Nav2**&lt;br/&gt;&lt;br/&gt;Mobile base&lt;br/&gt;Path planning · AMCL&quot;]
-    R_MV[&quot;**MoveIt2**&lt;br/&gt;&lt;br/&gt;OMPL · CHOMP · Pilz&lt;br/&gt;Any hardware&quot;]
-    R_CU[&quot;**Isaac cuMotion**&lt;br/&gt;&lt;br/&gt;GPU-accelerated&lt;br/&gt;AprilTag · NvBlox&quot;]
-    R_CP[&quot;**Custom Planner**&lt;br/&gt;&lt;br/&gt;Your own algorithm&lt;br/&gt;MoveIt2 plugin API&quot;]
-    R_CA[&quot;**Custom App**&lt;br/&gt;&lt;br/&gt;WMX services direct&lt;br/&gt;No MoveIt2 needed&quot;]
+    R_MV[&quot;**MoveIt2**&lt;br/&gt;&lt;br/&gt;OMPL · CHOMP · Pilz&lt;br/&gt;MoveIt Servo · any hardware&quot;]
+    R_CU[&quot;**Isaac cuMotion**&lt;br/&gt;&lt;br/&gt;GPU-accelerated&lt;br/&gt;AprilTag · Nvblox&quot;]
+    R_CP[&quot;**Custom Planner**&lt;br/&gt;&lt;br/&gt;Your own algorithm&lt;br/&gt;FollowJointTrajectory&quot;]
+    R_CA[&quot;**Custom App**&lt;br/&gt;&lt;br/&gt;WMX services direct&lt;br/&gt;Single-axis moves&quot;]
+    R_RO[&quot;**Robot Option**&lt;br/&gt;&lt;br/&gt;PTP and straight line&lt;br/&gt;No planner container&quot;]
 
     START --&gt; Q0
     Q0 --&gt;|&quot;Mobile base&quot;| R_NAV
     Q0 --&gt;|&quot;Robot arm&quot;| Q1
 
-    Q1 --&gt;|&quot;Yes&quot;| Q2
-    Q1 --&gt;|&quot;No&quot;| Q3
+    Q1 --&gt;|&quot;A ROS 2 planner&quot;| Q2
+    Q1 --&gt;|&quot;My own planner&quot;| R_CP
+    Q1 --&gt;|&quot;The WMX engine&quot;| R_RO
+    Q1 --&gt;|&quot;Nobody, I move&lt;br/&gt;single axes&quot;| R_CA
 
     Q2 --&gt;|&quot;Yes&quot;| R_CU
     Q2 --&gt;|&quot;No&quot;| R_MV
-
-    Q3 --&gt;|&quot;Yes&quot;| R_CP
-    Q3 --&gt;|&quot;No&quot;| Q4
-
-    Q4 --&gt;|&quot;Yes&quot;| R_CA
-    Q4 --&gt;|&quot;No&quot;| R_MV
 
     classDef startNode fill:#0f172a,stroke:#334155,stroke-width:3px,color:#fff,font-weight:bold
     classDef question fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f,font-weight:bold
@@ -812,42 +808,124 @@ flowchart TD
     classDef custom fill:#ea580c,stroke:#c2410c,stroke-width:2px,color:#fff
     classDef customapp fill:#7c3aed,stroke:#6d28d9,stroke-width:2px,color:#fff
     classDef nav fill:#0d9488,stroke:#0f766e,stroke-width:2px,color:#fff
+    classDef robotoption fill:#be185d,stroke:#9d174d,stroke-width:2px,color:#fff
 
     class START startNode
-    class Q0,Q1,Q2,Q3,Q4 question
+    class Q0,Q1,Q2 question
     class R_NAV nav
     class R_MV moveit
     class R_CU cumotion
     class R_CP custom
     class R_CA customapp
-
-    linkStyle 0 stroke:#475569,stroke-width:2px
-    linkStyle 1 stroke:#0d9488,stroke-width:2px
-    linkStyle 2 stroke:#475569,stroke-width:2px
-    linkStyle 3 stroke:#16a34a,stroke-width:2px
-    linkStyle 4 stroke:#ef4444,stroke-width:2px
-    linkStyle 5 stroke:#16a34a,stroke-width:2px
-    linkStyle 6 stroke:#ef4444,stroke-width:2px
-    linkStyle 7 stroke:#16a34a,stroke-width:2px
-    linkStyle 8 stroke:#ef4444,stroke-width:2px
-    linkStyle 9 stroke:#16a34a,stroke-width:2px
-    linkStyle 10 stroke:#ef4444,stroke-width:2px
+    class R_RO robotoption
     </pre><figcaption>
 <p><span class="caption-text">Integration — which scenario fits your use case?</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <p>Available integrations:</p>
 <ul class="simple">
-<li><p><strong>MoveIt2</strong> – Standard ROS2 motion planning via <code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code></p></li>
-<li><p><strong>Isaac cuMotion</strong> – NVIDIA GPU-accelerated collision-aware planning</p></li>
-<li><p><strong>Nav2</strong> – ROS2 navigation for differential-drive mobile bases, executed on
-the wheels via <code class="docutils literal notranslate"><span class="pre">/cmd_vel_safe</span></code></p></li>
-<li><p><strong>Custom Planner</strong> – Integrate your own planning algorithm</p></li>
-<li><p><strong>Custom Application</strong> – Build standalone ROS2 apps using WMX services</p></li>
-<li><p><strong>Natural-Language and Vision Control</strong> – drive the robot with a VLM/LLM
-through a FastAPI service (an application layer on top of MoveIt2)</p></li>
+<li><p><a class="reference internal" href="moveit2_integration.html"><span class="doc">MoveIt2</span></a> – standard ROS 2 motion planning through
+<code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code>, plus live jogging with MoveIt Servo</p></li>
+<li><p><a class="reference internal" href="cumotion_integration.html"><span class="doc">Isaac cuMotion</span></a> – GPU-accelerated,
+collision-aware planning on NVIDIA</p></li>
+<li><p><a class="reference internal" href="nav2_integration.html"><span class="doc">Nav2</span></a> – navigation for differential-drive bases,
+executed on the wheels through <code class="docutils literal notranslate"><span class="pre">/cmd_vel_safe</span></code></p></li>
+<li><p><a class="reference internal" href="robot_option_integration.html"><span class="doc">Robot Option</span></a> – the WMX engine solves
+the kinematics and runs PTP and straight-line moves from <code class="docutils literal notranslate"><span class="pre">/wmx/robot/*</span></code>
+service calls</p></li>
+<li><p><a class="reference internal" href="custom_planner.html"><span class="doc">Custom Planner</span></a> – send trajectories, or a live stream
+of joint targets, from your own algorithm</p></li>
+<li><p><a class="reference internal" href="custom_application.html"><span class="doc">Custom Application</span></a> – build ROS 2 apps on the WMX
+R2 actions, services and topics</p></li>
+<li><p><a class="reference internal" href="intelligence_integration.html"><span class="doc">Natural-Language and Vision Control</span></a> – drive
+the robot with a VLM/LLM through a FastAPI service, on top of MoveIt2</p></li>
 </ul>
-<p>Either arm route can also run through <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code>: the
+<p class="rubric">What runs in each mode</p>
+<p>The planner side is the same in every mode. What changes is who moves the
+joints:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 20.0%" />
+<col style="width: 45.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Mode</p></th>
+<th class="head"><p>Who executes the motion</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">use_sim_time</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Simulation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sim_bridge</span></code>, from the manipulator or navigation container. WMX R2 is
+not started.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>HIL</p></td>
+<td><p>WMX R2 on the WMX3 simulation platform. <code class="docutils literal notranslate"><span class="pre">sim_bridge</span></code> is not started.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Real</p></td>
+<td><p>WMX R2 on the EtherCAT platform. <code class="docutils literal notranslate"><span class="pre">sim_bridge</span></code> is not started.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p>Never run <code class="docutils literal notranslate"><span class="pre">sim_bridge</span></code> and WMX R2 together. Both take the same motion
+commands.</p>
+</div>
+<p class="rubric">Configuration files shipped per arm</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 20.0%" />
+<col style="width: 20.0%" />
+<col style="width: 18.0%" />
+<col style="width: 18.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Model</p></th>
+<th class="head"><p>MoveIt2 and cuMotion</p></th>
+<th class="head"><p>Nvblox obstacle avoidance</p></th>
+<th class="head"><p>Robot Option</p></th>
+<th class="head"><p>Gripper</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dobot_cr3a</span></code></p></td>
+<td><p>Yes</p></td>
+<td><p>Yes</p></td>
+<td><p>Yes</p></td>
+<td><p>Yes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dobot_cr5a</span></code></p></td>
+<td><p>Yes</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ovr6048k1-v</span></code></p></td>
+<td><p>Yes</p></td>
+<td><p>–</p></td>
+<td><p>Yes</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">nachi_mz07</span></code></p></td>
+<td><p>Yes</p></td>
+<td><p>–</p></td>
+<td><p>Yes</p></td>
+<td><p>–</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The table shows which files exist, not what was tested on hardware. For that,
+see <a class="reference internal" href="../try_your_robot/validated_hardware.html"><span class="doc">Hardware Compatibility and Validation</span></a>. The mobile base is
+<code class="docutils literal notranslate"><span class="pre">diffbot</span></code>.</p>
+<p>The MoveIt2, cuMotion and Nav2 routes can also run through <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code>: the
 <code class="docutils literal notranslate"><span class="pre">wmx_r2_control/WmxSystemHardware</span></code> plugin exposes WMX3 axes to the standard
 <code class="docutils literal notranslate"><span class="pre">controller_manager</span></code>. See <a class="reference internal" href="../api_reference/wmx_r2_control.html"><span class="doc">wmx_r2_control</span></a>.</p>
 <div class="toctree-wrapper compound">
@@ -859,6 +937,7 @@ through a FastAPI service (an application layer on top of MoveIt2)</p></li>
 <li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html#running-moveit2">Running MoveIt2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html#service-api">Service API</a></li>
 <li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html#examples">Examples</a></li>
+<li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html#live-jogging-with-moveit-servo">Live jogging with MoveIt Servo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html#trajectory-execution">Trajectory Execution</a></li>
 <li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html#see-also">See Also</a></li>
 </ul>
@@ -875,11 +954,21 @@ through a FastAPI service (an application layer on top of MoveIt2)</p></li>
 <li class="toctree-l1"><a class="reference internal" href="nav2_integration.html">Nav2 Navigation (Mobile Base)</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html#overview">Overview</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html#architecture">Architecture</a></li>
-<li class="toctree-l2"><a class="reference internal" href="nav2_integration.html#execution-modes">Execution modes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nav2_integration.html#wmx3-api-calls">WMX3 API calls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nav2_integration.html#wmx-r2-backends">WMX R2 backends</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html#setup">Setup</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html#running-nav2">Running Nav2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html#key-interfaces">Key Interfaces</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html#see-also">See Also</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="robot_option_integration.html">WMX3 Robot Option</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html#overview">Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html#architecture">Architecture</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html#setup">Setup</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html#usage">Usage</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html#key-interfaces">Key Interfaces</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html#see-also">See Also</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="custom_planner.html">Custom Planner Integration</a><ul>
@@ -888,6 +977,7 @@ through a FastAPI service (an application layer on top of MoveIt2)</p></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_planner.html#interface-requirements">Interface Requirements</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_planner.html#constraints-and-limitations">Constraints and Limitations</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_planner.html#python-example-custom-trajectory-generator">Python Example: Custom Trajectory Generator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="custom_planner.html#streaming-joint-targets">Streaming Joint Targets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_planner.html#standalone-axis-control">Standalone Axis Control</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_planner.html#see-also">See Also</a></li>
 </ul>
@@ -899,8 +989,8 @@ through a FastAPI service (an application layer on top of MoveIt2)</p></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_application.html#python-example-send-a-trajectory">Python Example: Send a Trajectory</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_application.html#c-example-send-a-trajectory">C++ Example: Send a Trajectory</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_application.html#python-example-read-robot-state">Python Example: Read Robot State</a></li>
-<li class="toctree-l2"><a class="reference internal" href="custom_application.html#python-example-monitor-axis-state-and-control-gripper">Python Example: Monitor Axis State and Control Gripper</a></li>
-<li class="toctree-l2"><a class="reference internal" href="custom_application.html#using-with-moveit2-python-api">Using with MoveIt2 Python API</a></li>
+<li class="toctree-l2"><a class="reference internal" href="custom_application.html#python-example-check-the-engine-and-control-the-gripper">Python Example: Check the Engine and Control the Gripper</a></li>
+<li class="toctree-l2"><a class="reference internal" href="custom_application.html#python-example-move-with-moveit2">Python Example: Move with MoveIt2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_application.html#direct-axis-control">Direct Axis Control</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_application.html#adapting-for-different-robots">Adapting for Different Robots</a></li>
 </ul>

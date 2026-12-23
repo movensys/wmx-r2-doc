@@ -300,6 +300,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../integration/moveit2_integration.html">MoveIt2 Motion Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/cumotion_integration.html">Isaac cuMotion Accelerated Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/nav2_integration.html">Nav2 Navigation (Mobile Base)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../integration/robot_option_integration.html">WMX3 Robot Option</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/custom_planner.html">Custom Planner Integration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/custom_application.html">Building Custom Applications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/intelligence_integration.html">Natural-Language and Vision Control (VLM / LLM)</a></li>
@@ -435,10 +436,10 @@ Nvblox / YOLO / AprilTag perception</p></td>
 mapping</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">nros</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Robopoly game</strong></p></td>
+<tr class="row-even"><td><p><strong>Intelligence</strong></p></td>
 <td><p><a class="reference external" href="https://github.com/movensys/movensys-intelligence">movensys-intelligence</a></p></td>
 <td><p>A voice-driven VLM/LLM application built on top of the manipulator stack</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">mros</span></code></p></td>
+<td><p>—</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Isaac Sim scenes</strong></p></td>
 <td><p><a class="reference external" href="https://github.com/movensys/movensys-simulation">movensys-simulation</a></p></td>
@@ -457,15 +458,7 @@ core WMX R2 container — see <a class="reference internal" href="testing_wmx_r2
 <p>The scenarios run on the Dobot CR3A, Dobot CR5A, Oriental Motor
 OVR6048K1-V and Nachi MZ07LF arms and the <code class="docutils literal notranslate"><span class="pre">diffbot</span></code>
 differential-drive base because those are the models this project ships a
-ready-made parameter file, URDF, and planning configuration for. WMX R2
-itself controls axes, not a specific robot model: it commands EtherCAT
-servo drives over CoE and drives any EtherCAT robot or machine regardless
-of brand.</p>
-<p>Running your own machine means supplying its configuration — see
-<a class="reference internal" href="../try_your_robot/robot_parameters.html"><span class="doc">Robot Parameter Configuration and Validation</span></a> — and
-<a class="reference internal" href="../try_your_robot/validated_hardware.html"><span class="doc">Hardware Compatibility and Validation</span></a> for what has been validated so
-far. <a class="reference internal" href="testing_wmx_r2.html"><span class="doc">Testing WMX R2</span></a> needs no robot model at all; it exercises the
-axes directly.</p>
+ready-made parameter file, URDF, and planning configuration for.</p>
 </div>
 <p>Every scenario is presented in three modes:</p>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -506,10 +499,6 @@ axes directly.</p>
 </tbody>
 </table>
 </div>
-<p>HIL is the step that catches configuration errors: the engine, the axis
-parameters, the gear ratios, and the whole WMX R2 node graph are exactly what
-the real robot will use — only the motors are not. An axis that moves the
-wrong way in HIL would have moved the wrong way on the robot.</p>
 <p>The mode is selected in <code class="docutils literal notranslate"><span class="pre">/opt/wmx3/Module.ini</span></code> (simulation platform versus
 EtherCAT platform) and by which USD scene you open. See
 <a class="reference internal" href="testing_wmx_r2.html"><span class="doc">Testing WMX R2</span></a> for the <code class="docutils literal notranslate"><span class="pre">Module.ini</span></code> switch.</p>

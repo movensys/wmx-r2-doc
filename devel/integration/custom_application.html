@@ -300,6 +300,7 @@
 <li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html">MoveIt2 Motion Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="cumotion_integration.html">Isaac cuMotion Accelerated Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html">Nav2 Navigation (Mobile Base)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html">WMX3 Robot Option</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_planner.html">Custom Planner Integration</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Building Custom Applications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="intelligence_integration.html">Natural-Language and Vision Control (VLM / LLM)</a></li>
@@ -429,11 +430,11 @@ running.</p></li>
 <li><p><strong>Trajectory-based</strong> – Send a full trajectory to the
 <code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code> action server (used by MoveIt2 and custom
 planners)</p></li>
-<li><p><strong>Direct axis control</strong> – Publish velocity or position commands to
-individual axes via topics (used for low-level or real-time control)</p></li>
+<li><p><strong>Direct axis control</strong> – Call the <code class="docutils literal notranslate"><span class="pre">/wmx/axes/*</span></code> services to move single
+axes, with no planner</p></li>
 </ol>
-<p>The examples below focus on approaches 2 and 3, which use the <code class="docutils literal notranslate"><span class="pre">wmx_r2_package</span></code>
-interfaces directly.</p>
+<p>To move a whole arm to a joint target or tool pose without MoveIt2, use the
+Robot Option services instead: see <a class="reference internal" href="robot_option_integration.html"><span class="doc">WMX3 Robot Option</span></a>.</p>
 </section>
 <section id="prerequisites">
 <h2>Prerequisites<a class="headerlink" href="#prerequisites" title="Link to this heading">#</a></h2>
@@ -444,9 +445,15 @@ interfaces directly.</p>
 <li><p>The WMX R2 nodes are running (either the manipulator launch or
 the general launch)</p></li>
 <li><p>You run ROS 2 commands through <code class="docutils literal notranslate"><span class="pre">wros</span></code>, which sources the workspace inside
-the container for you</p></li>
+the WMX R2 container for you</p></li>
 <li><p>You have a basic understanding of ROS2 actions, services, and topics</p></li>
 </ul>
+<p><strong>Running the examples on this page.</strong> The host folder
+<code class="docutils literal notranslate"><span class="pre">~/workspaces/movensys_ws/src/wmx-r2</span></code> is mounted in the WMX R2 container. Save
+a script there and run it with <code class="docutils literal notranslate"><span class="pre">wros</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wros<span class="w"> </span>python3<span class="w"> </span>/home/admin/workspaces/movensys_ws/src/wmx-r2/&lt;script&gt;.py
+</pre></div>
+</div>
 </section>
 <section id="available-interfaces">
 <h2>Available Interfaces<a class="headerlink" href="#available-interfaces" title="Link to this heading">#</a></h2>
@@ -495,7 +502,8 @@ the container for you</p></li>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/wmx/set_gripper</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">std_srvs/srv/SetBool</span></code></p></td>
-<td><p>Open/close gripper</p></td>
+<td><p>Close (<code class="docutils literal notranslate"><span class="pre">true</span></code>) or open (<code class="docutils literal notranslate"><span class="pre">false</span></code>) the gripper. Needs
+<code class="docutils literal notranslate"><span class="pre">use_gripper:=true</span></code> at launch</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/wmx/axes/set_servo_on</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">wmx_r2_message/srv/SetAxes</span></code></p></td>
@@ -570,96 +578,102 @@ axes. An application that plans should go through the
 <section id="python-example-send-a-trajectory">
 <h2>Python Example: Send a Trajectory<a class="headerlink" href="#python-example-send-a-trajectory" title="Link to this heading">#</a></h2>
 <p>This example creates a ROS2 Python node that sends a two-point trajectory to
-the <code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code> action server. The robot moves from the current
-position to the specified joint targets.</p>
+the <code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code> action server. It reads the current position from
+<code class="docutils literal notranslate"><span class="pre">/joint_states</span></code>, uses it as the first point, and moves one joint by 0.2 rad.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Always start a trajectory from the arm’s current position. The controller
+does not check the first point, so a fixed value such as all zeros can make
+the arm move very fast.</p>
+</div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="ch">#!/usr/bin/env python3</span>
 <span class="sd">"""Send a joint trajectory to the WMX R2 joint_trajectory_controller."""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">rclpy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rclpy.action</span><span class="w"> </span><span class="kn">import</span> <span class="n">ActionClient</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rclpy.node</span><span class="w"> </span><span class="kn">import</span> <span class="n">Node</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">control_msgs.action</span><span class="w"> </span><span class="kn">import</span> <span class="n">FollowJointTrajectory</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">trajectory_msgs.msg</span><span class="w"> </span><span class="kn">import</span> <span class="n">JointTrajectoryPoint</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">builtin_interfaces.msg</span><span class="w"> </span><span class="kn">import</span> <span class="n">Duration</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">control_msgs.action</span><span class="w"> </span><span class="kn">import</span> <span class="n">FollowJointTrajectory</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sensor_msgs.msg</span><span class="w"> </span><span class="kn">import</span> <span class="n">JointState</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">trajectory_msgs.msg</span><span class="w"> </span><span class="kn">import</span> <span class="n">JointTrajectoryPoint</span>
+
+<span class="n">JOINT_NAMES</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'joint1'</span><span class="p">,</span> <span class="s1">'joint2'</span><span class="p">,</span> <span class="s1">'joint3'</span><span class="p">,</span> <span class="s1">'joint4'</span><span class="p">,</span> <span class="s1">'joint5'</span><span class="p">,</span> <span class="s1">'joint6'</span><span class="p">]</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">TrajectoryClient</span><span class="p">(</span><span class="n">Node</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="s1">'trajectory_client'</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_current</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">create_subscription</span><span class="p">(</span>
+            <span class="n">JointState</span><span class="p">,</span> <span class="s1">'/joint_states'</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_joint_cb</span><span class="p">,</span> <span class="mi">10</span>
+        <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_client</span> <span class="o">=</span> <span class="n">ActionClient</span><span class="p">(</span>
             <span class="bp">self</span><span class="p">,</span>
             <span class="n">FollowJointTrajectory</span><span class="p">,</span>
             <span class="s1">'/movensys_manipulator_arm_controller/follow_joint_trajectory'</span>
         <span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">send_trajectory</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">positions</span><span class="p">,</span> <span class="n">duration_sec</span><span class="o">=</span><span class="mi">3</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Send a trajectory that moves to the given joint positions.</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_joint_cb</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">):</span>
+        <span class="n">by_name</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">position</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="n">name</span> <span class="ow">in</span> <span class="n">by_name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">JOINT_NAMES</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_current</span> <span class="o">=</span> <span class="p">[</span><span class="n">by_name</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">JOINT_NAMES</span><span class="p">]</span>
 
-<span class="sd">        Args:</span>
-<span class="sd">            positions: List of 6 joint angles in radians.</span>
-<span class="sd">            duration_sec: Time to reach the target in seconds.</span>
-<span class="sd">        """</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Waiting for action server...'</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_client</span><span class="o">.</span><span class="n">wait_for_server</span><span class="p">()</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">current_position</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Wait for /joint_states and return the arm joints in radians."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_current</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">while</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">rclpy</span><span class="o">.</span><span class="n">spin_once</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_current</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">move_to</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">duration_sec</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Move from start (the current position) to target."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_client</span><span class="o">.</span><span class="n">wait_for_server</span><span class="p">(</span><span class="n">timeout_sec</span><span class="o">=</span><span class="mf">10.0</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s1">'Action server not available'</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
 
         <span class="n">goal</span> <span class="o">=</span> <span class="n">FollowJointTrajectory</span><span class="o">.</span><span class="n">Goal</span><span class="p">()</span>
-        <span class="n">goal</span><span class="o">.</span><span class="n">trajectory</span><span class="o">.</span><span class="n">joint_names</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="s1">'joint1'</span><span class="p">,</span> <span class="s1">'joint2'</span><span class="p">,</span> <span class="s1">'joint3'</span><span class="p">,</span>
-            <span class="s1">'joint4'</span><span class="p">,</span> <span class="s1">'joint5'</span><span class="p">,</span> <span class="s1">'joint6'</span>
+        <span class="n">goal</span><span class="o">.</span><span class="n">trajectory</span><span class="o">.</span><span class="n">joint_names</span> <span class="o">=</span> <span class="n">JOINT_NAMES</span>
+        <span class="n">goal</span><span class="o">.</span><span class="n">trajectory</span><span class="o">.</span><span class="n">points</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">JointTrajectoryPoint</span><span class="p">(</span>
+                <span class="n">positions</span><span class="o">=</span><span class="n">start</span><span class="p">,</span>
+                <span class="n">time_from_start</span><span class="o">=</span><span class="n">Duration</span><span class="p">(</span><span class="n">sec</span><span class="o">=</span><span class="mi">0</span><span class="p">)),</span>
+            <span class="n">JointTrajectoryPoint</span><span class="p">(</span>
+                <span class="n">positions</span><span class="o">=</span><span class="n">target</span><span class="p">,</span>
+                <span class="n">time_from_start</span><span class="o">=</span><span class="n">Duration</span><span class="p">(</span><span class="n">sec</span><span class="o">=</span><span class="n">duration_sec</span><span class="p">)),</span>
         <span class="p">]</span>
 
-        <span class="c1"># Start point (current position -- use zeros or read from /joint_states)</span>
-        <span class="n">start_point</span> <span class="o">=</span> <span class="n">JointTrajectoryPoint</span><span class="p">()</span>
-        <span class="n">start_point</span><span class="o">.</span><span class="n">positions</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]</span>
-        <span class="n">start_point</span><span class="o">.</span><span class="n">time_from_start</span> <span class="o">=</span> <span class="n">Duration</span><span class="p">(</span><span class="n">sec</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">nanosec</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-
-        <span class="c1"># Target point</span>
-        <span class="n">target_point</span> <span class="o">=</span> <span class="n">JointTrajectoryPoint</span><span class="p">()</span>
-        <span class="n">target_point</span><span class="o">.</span><span class="n">positions</span> <span class="o">=</span> <span class="n">positions</span>
-        <span class="n">target_point</span><span class="o">.</span><span class="n">time_from_start</span> <span class="o">=</span> <span class="n">Duration</span><span class="p">(</span><span class="n">sec</span><span class="o">=</span><span class="n">duration_sec</span><span class="p">,</span> <span class="n">nanosec</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-
-        <span class="n">goal</span><span class="o">.</span><span class="n">trajectory</span><span class="o">.</span><span class="n">points</span> <span class="o">=</span> <span class="p">[</span><span class="n">start_point</span><span class="p">,</span> <span class="n">target_point</span><span class="p">]</span>
-
-        <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s1">'Sending trajectory: </span><span class="si">{</span><span class="n">positions</span><span class="si">}</span><span class="s1"> over </span><span class="si">{</span><span class="n">duration_sec</span><span class="si">}</span><span class="s1">s'</span>
-        <span class="p">)</span>
-        <span class="n">future</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_client</span><span class="o">.</span><span class="n">send_goal_async</span><span class="p">(</span>
-            <span class="n">goal</span><span class="p">,</span> <span class="n">feedback_callback</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_feedback_cb</span>
-        <span class="p">)</span>
-        <span class="n">future</span><span class="o">.</span><span class="n">add_done_callback</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_goal_response_cb</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_goal_response_cb</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">future</span><span class="p">):</span>
+        <span class="n">future</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_client</span><span class="o">.</span><span class="n">send_goal_async</span><span class="p">(</span><span class="n">goal</span><span class="p">)</span>
+        <span class="n">rclpy</span><span class="o">.</span><span class="n">spin_until_future_complete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">future</span><span class="p">)</span>
         <span class="n">goal_handle</span> <span class="o">=</span> <span class="n">future</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">goal_handle</span><span class="o">.</span><span class="n">accepted</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s1">'Goal rejected'</span><span class="p">)</span>
-            <span class="k">return</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Goal accepted, waiting for result...'</span><span class="p">)</span>
-        <span class="n">result_future</span> <span class="o">=</span> <span class="n">goal_handle</span><span class="o">.</span><span class="n">get_result_async</span><span class="p">()</span>
-        <span class="n">result_future</span><span class="o">.</span><span class="n">add_done_callback</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_result_cb</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_result_cb</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">future</span><span class="p">):</span>
-        <span class="n">result</span> <span class="o">=</span> <span class="n">future</span><span class="o">.</span><span class="n">result</span><span class="p">()</span><span class="o">.</span><span class="n">result</span>
-        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">error_code</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Trajectory executed successfully'</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s1">'Trajectory failed with error code: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error_code</span><span class="si">}</span><span class="s1">'</span>
+                <span class="s1">'Goal rejected: controller inactive or another goal running'</span>
             <span class="p">)</span>
-        <span class="n">rclpy</span><span class="o">.</span><span class="n">shutdown</span><span class="p">()</span>
+            <span class="k">return</span> <span class="kc">False</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_feedback_cb</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">feedback_msg</span><span class="p">):</span>
-        <span class="c1"># The WMX server does not publish feedback during execution</span>
-        <span class="k">pass</span>
+        <span class="n">result_future</span> <span class="o">=</span> <span class="n">goal_handle</span><span class="o">.</span><span class="n">get_result_async</span><span class="p">()</span>
+        <span class="n">rclpy</span><span class="o">.</span><span class="n">spin_until_future_complete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">result_future</span><span class="p">)</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">result_future</span><span class="o">.</span><span class="n">result</span><span class="p">()</span><span class="o">.</span><span class="n">result</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">error_code</span> <span class="o">!=</span> <span class="n">FollowJointTrajectory</span><span class="o">.</span><span class="n">Result</span><span class="o">.</span><span class="n">SUCCESSFUL</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s1">'Failed: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error_code</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error_string</span><span class="si">}</span><span class="s1">'</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Trajectory executed successfully'</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">True</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
     <span class="n">rclpy</span><span class="o">.</span><span class="n">init</span><span class="p">()</span>
     <span class="n">client</span> <span class="o">=</span> <span class="n">TrajectoryClient</span><span class="p">()</span>
 
-    <span class="c1"># Move to target: joint1=0.5rad, joint2=-0.3rad, others at 0</span>
-    <span class="n">client</span><span class="o">.</span><span class="n">send_trajectory</span><span class="p">([</span><span class="mf">0.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="n">duration_sec</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">current_position</span><span class="p">()</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">start</span><span class="p">)</span>
+    <span class="n">target</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+=</span> <span class="mf">0.2</span>                      <span class="c1"># joint1, +0.2 rad (about 11 deg)</span>
+    <span class="n">client</span><span class="o">.</span><span class="n">move_to</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">duration_sec</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 
-    <span class="n">rclpy</span><span class="o">.</span><span class="n">spin</span><span class="p">(</span><span class="n">client</span><span class="p">)</span>
+    <span class="n">client</span><span class="o">.</span><span class="n">destroy_node</span><span class="p">()</span>
+    <span class="n">rclpy</span><span class="o">.</span><span class="n">shutdown</span><span class="p">()</span>
 
 
 <span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">'__main__'</span><span class="p">:</span>
@@ -667,7 +681,7 @@ position to the specified joint targets.</p>
 </pre></div>
 </div>
 <p><strong>Run the example</strong> (with the manipulator nodes already running):</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>trajectory_client.py
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wros<span class="w"> </span>python3<span class="w"> </span>/home/admin/workspaces/movensys_ws/src/wmx-r2/trajectory_client.py
 </pre></div>
 </div>
 <div class="admonition warning">
@@ -675,83 +689,94 @@ position to the specified joint targets.</p>
 <p>This sends real motion commands. Ensure the robot workspace is clear
 before running.</p>
 </div>
-<p><strong>Key constraints</strong> (from the action server source code):</p>
-<ul class="simple">
-<li><p>Maximum <strong>1000 waypoints</strong> per trajectory</p></li>
-<li><p>The first point’s <code class="docutils literal notranslate"><span class="pre">time_from_start</span></code> is forced to zero by the server</p></li>
-<li><p>If the last point is within 1 ms of the previous point, it is dropped</p></li>
-<li><p>Only <code class="docutils literal notranslate"><span class="pre">positions</span></code> and <code class="docutils literal notranslate"><span class="pre">time_from_start</span></code> are used by the WMX engine</p></li>
-<li><p>The server blocks until motion completes (no intermediate feedback)</p></li>
-</ul>
+<p>See <a class="reference internal" href="custom_planner.html"><span class="doc">Custom Planner Integration</span></a> for every limit and for the reasons a goal is rejected
+or aborted.</p>
 </section>
 <section id="c-example-send-a-trajectory">
 <h2>C++ Example: Send a Trajectory<a class="headerlink" href="#c-example-send-a-trajectory" title="Link to this heading">#</a></h2>
-<p>This example follows the same pattern used by <code class="docutils literal notranslate"><span class="pre">wmx_core_motion_node.cpp</span></code>
-in the workspace. It creates an action client, sends a trajectory goal, and
-waits for the result.</p>
-<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+<p>The same move in C++. It reads the current position first, then sends the goal
+and waits for the result.</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;chrono&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rclcpp/rclcpp.hpp"</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rclcpp_action/rclcpp_action.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"control_msgs/action/follow_joint_trajectory.hpp"</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"trajectory_msgs/msg/joint_trajectory_point.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rclcpp/rclcpp.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rclcpp/wait_for_message.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rclcpp_action/rclcpp_action.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"sensor_msgs/msg/joint_state.hpp"</span>
 
 <span class="k">using</span><span class="w"> </span><span class="n">FollowJointTrajectory</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">control_msgs</span><span class="o">::</span><span class="n">action</span><span class="o">::</span><span class="n">FollowJointTrajectory</span><span class="p">;</span>
-<span class="k">using</span><span class="w"> </span><span class="n">GoalHandleFJT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rclcpp_action</span><span class="o">::</span><span class="n">ClientGoalHandle</span><span class="o">&lt;</span><span class="n">FollowJointTrajectory</span><span class="o">&gt;</span><span class="p">;</span>
 <span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">std</span><span class="o">::</span><span class="nn">chrono_literals</span><span class="p">;</span>
 
-<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">argv</span><span class="p">)</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="w"> </span><span class="n">argv</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">  </span><span class="n">rclcpp</span><span class="o">::</span><span class="n">init</span><span class="p">(</span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="n">argv</span><span class="p">);</span>
 <span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rclcpp</span><span class="o">::</span><span class="n">Node</span><span class="o">::</span><span class="n">make_shared</span><span class="p">(</span><span class="s">"trajectory_client_cpp"</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">joints</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="s">"joint1"</span><span class="p">,</span><span class="w"> </span><span class="s">"joint2"</span><span class="p">,</span><span class="w"> </span><span class="s">"joint3"</span><span class="p">,</span><span class="w"> </span><span class="s">"joint4"</span><span class="p">,</span><span class="w"> </span><span class="s">"joint5"</span><span class="p">,</span><span class="w"> </span><span class="s">"joint6"</span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">// The trajectory must start from the current position</span>
+<span class="w">  </span><span class="n">sensor_msgs</span><span class="o">::</span><span class="n">msg</span><span class="o">::</span><span class="n">JointState</span><span class="w"> </span><span class="n">state</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">rclcpp</span><span class="o">::</span><span class="n">wait_for_message</span><span class="p">(</span><span class="n">state</span><span class="p">,</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="s">"/joint_states"</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="n">s</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">RCLCPP_ERROR</span><span class="p">(</span><span class="n">node</span><span class="o">-&gt;</span><span class="n">get_logger</span><span class="p">(),</span><span class="w"> </span><span class="s">"No /joint_states received"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">start</span><span class="p">;</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">joint</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">joints</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">find</span><span class="p">(</span><span class="n">state</span><span class="p">.</span><span class="n">name</span><span class="p">.</span><span class="n">begin</span><span class="p">(),</span><span class="w"> </span><span class="n">state</span><span class="p">.</span><span class="n">name</span><span class="p">.</span><span class="n">end</span><span class="p">(),</span><span class="w"> </span><span class="n">joint</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">it</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">state</span><span class="p">.</span><span class="n">name</span><span class="p">.</span><span class="n">end</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="n">RCLCPP_ERROR</span><span class="p">(</span><span class="n">node</span><span class="o">-&gt;</span><span class="n">get_logger</span><span class="p">(),</span><span class="w"> </span><span class="s">"%s not in /joint_states"</span><span class="p">,</span><span class="w"> </span><span class="n">joint</span><span class="p">.</span><span class="n">c_str</span><span class="p">());</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">start</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">state</span><span class="p">.</span><span class="n">position</span><span class="p">[</span><span class="n">it</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">state</span><span class="p">.</span><span class="n">name</span><span class="p">.</span><span class="n">begin</span><span class="p">()]);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">start</span><span class="p">;</span>
+<span class="w">  </span><span class="n">target</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">0.2</span><span class="p">;</span><span class="w">  </span><span class="c1">// joint1, +0.2 rad</span>
 
 <span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">client</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rclcpp_action</span><span class="o">::</span><span class="n">create_client</span><span class="o">&lt;</span><span class="n">FollowJointTrajectory</span><span class="o">&gt;</span><span class="p">(</span>
-<span class="w">    </span><span class="n">node</span><span class="p">,</span>
-<span class="w">    </span><span class="s">"/movensys_manipulator_arm_controller/follow_joint_trajectory"</span>
-<span class="w">  </span><span class="p">);</span>
-
-<span class="w">  </span><span class="c1">// Wait for action server</span>
+<span class="w">    </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="s">"/movensys_manipulator_arm_controller/follow_joint_trajectory"</span><span class="p">);</span>
 <span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">client</span><span class="o">-&gt;</span><span class="n">wait_for_action_server</span><span class="p">(</span><span class="mi">10</span><span class="n">s</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">RCLCPP_ERROR</span><span class="p">(</span><span class="n">node</span><span class="o">-&gt;</span><span class="n">get_logger</span><span class="p">(),</span><span class="w"> </span><span class="s">"Action server not available"</span><span class="p">);</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">// Build goal</span>
-<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">goal</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FollowJointTrajectory</span><span class="o">::</span><span class="n">Goal</span><span class="p">();</span>
-<span class="w">  </span><span class="n">goal</span><span class="p">.</span><span class="n">trajectory</span><span class="p">.</span><span class="n">joint_names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="s">"joint1"</span><span class="p">,</span><span class="w"> </span><span class="s">"joint2"</span><span class="p">,</span><span class="w"> </span><span class="s">"joint3"</span><span class="p">,</span><span class="w"> </span><span class="s">"joint4"</span><span class="p">,</span><span class="w"> </span><span class="s">"joint5"</span><span class="p">,</span><span class="w"> </span><span class="s">"joint6"</span>
-<span class="w">  </span><span class="p">};</span>
+<span class="w">  </span><span class="n">FollowJointTrajectory</span><span class="o">::</span><span class="n">Goal</span><span class="w"> </span><span class="n">goal</span><span class="p">;</span>
+<span class="w">  </span><span class="n">goal</span><span class="p">.</span><span class="n">trajectory</span><span class="p">.</span><span class="n">joint_names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">joints</span><span class="p">;</span>
+<span class="w">  </span><span class="n">goal</span><span class="p">.</span><span class="n">trajectory</span><span class="p">.</span><span class="n">points</span><span class="p">.</span><span class="n">resize</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span>
+<span class="w">  </span><span class="n">goal</span><span class="p">.</span><span class="n">trajectory</span><span class="p">.</span><span class="n">points</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">positions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">start</span><span class="p">;</span>
+<span class="w">  </span><span class="n">goal</span><span class="p">.</span><span class="n">trajectory</span><span class="p">.</span><span class="n">points</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">time_from_start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rclcpp</span><span class="o">::</span><span class="n">Duration</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="w">  </span><span class="n">goal</span><span class="p">.</span><span class="n">trajectory</span><span class="p">.</span><span class="n">points</span><span class="p">[</span><span class="mi">1</span><span class="p">].</span><span class="n">positions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">;</span>
+<span class="w">  </span><span class="n">goal</span><span class="p">.</span><span class="n">trajectory</span><span class="p">.</span><span class="n">points</span><span class="p">[</span><span class="mi">1</span><span class="p">].</span><span class="n">time_from_start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rclcpp</span><span class="o">::</span><span class="n">Duration</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">// Start point</span>
-<span class="w">  </span><span class="n">trajectory_msgs</span><span class="o">::</span><span class="n">msg</span><span class="o">::</span><span class="n">JointTrajectoryPoint</span><span class="w"> </span><span class="n">start_pt</span><span class="p">;</span>
-<span class="w">  </span><span class="n">start_pt</span><span class="p">.</span><span class="n">positions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">};</span>
-<span class="w">  </span><span class="n">start_pt</span><span class="p">.</span><span class="n">time_from_start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rclcpp</span><span class="o">::</span><span class="n">Duration</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">goal_future</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="o">-&gt;</span><span class="n">async_send_goal</span><span class="p">(</span><span class="n">goal</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rclcpp</span><span class="o">::</span><span class="n">spin_until_future_complete</span><span class="p">(</span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">goal_future</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span>
+<span class="w">    </span><span class="n">rclcpp</span><span class="o">::</span><span class="n">FutureReturnCode</span><span class="o">::</span><span class="n">SUCCESS</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">goal_handle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">goal_future</span><span class="p">.</span><span class="n">get</span><span class="p">();</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">goal_handle</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">RCLCPP_ERROR</span><span class="p">(</span><span class="n">node</span><span class="o">-&gt;</span><span class="n">get_logger</span><span class="p">(),</span><span class="w"> </span><span class="s">"Goal rejected"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">// Target point at 3 seconds</span>
-<span class="w">  </span><span class="n">trajectory_msgs</span><span class="o">::</span><span class="n">msg</span><span class="o">::</span><span class="n">JointTrajectoryPoint</span><span class="w"> </span><span class="n">target_pt</span><span class="p">;</span>
-<span class="w">  </span><span class="n">target_pt</span><span class="p">.</span><span class="n">positions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="mf">-0.3</span><span class="p">,</span><span class="w"> </span><span class="mf">0.2</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.1</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">};</span>
-<span class="w">  </span><span class="n">target_pt</span><span class="p">.</span><span class="n">time_from_start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rclcpp</span><span class="o">::</span><span class="n">Duration</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
-
-<span class="w">  </span><span class="n">goal</span><span class="p">.</span><span class="n">trajectory</span><span class="p">.</span><span class="n">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="n">start_pt</span><span class="p">,</span><span class="w"> </span><span class="n">target_pt</span><span class="p">};</span>
-
-<span class="w">  </span><span class="n">RCLCPP_INFO</span><span class="p">(</span><span class="n">node</span><span class="o">-&gt;</span><span class="n">get_logger</span><span class="p">(),</span><span class="w"> </span><span class="s">"Sending trajectory goal..."</span><span class="p">);</span>
-
-<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">send_goal_options</span><span class="w"> </span><span class="o">=</span>
-<span class="w">    </span><span class="n">rclcpp_action</span><span class="o">::</span><span class="n">Client</span><span class="o">&lt;</span><span class="n">FollowJointTrajectory</span><span class="o">&gt;::</span><span class="n">SendGoalOptions</span><span class="p">();</span>
-<span class="w">  </span><span class="n">send_goal_options</span><span class="p">.</span><span class="n">result_callback</span><span class="w"> </span><span class="o">=</span>
-<span class="w">    </span><span class="p">[</span><span class="o">&amp;</span><span class="n">node</span><span class="p">](</span><span class="k">const</span><span class="w"> </span><span class="n">GoalHandleFJT</span><span class="o">::</span><span class="n">WrappedResult</span><span class="w"> </span><span class="o">&amp;</span><span class="n">result</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">result</span><span class="p">.</span><span class="n">result</span><span class="o">-&gt;</span><span class="n">error_code</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="n">RCLCPP_INFO</span><span class="p">(</span><span class="n">node</span><span class="o">-&gt;</span><span class="n">get_logger</span><span class="p">(),</span><span class="w"> </span><span class="s">"Trajectory executed successfully"</span><span class="p">);</span>
-<span class="w">      </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="n">RCLCPP_ERROR</span><span class="p">(</span><span class="n">node</span><span class="o">-&gt;</span><span class="n">get_logger</span><span class="p">(),</span><span class="w"> </span><span class="s">"Trajectory failed: error_code=%d"</span><span class="p">,</span>
-<span class="w">                     </span><span class="n">result</span><span class="p">.</span><span class="n">result</span><span class="o">-&gt;</span><span class="n">error_code</span><span class="p">);</span>
-<span class="w">      </span><span class="p">}</span>
-<span class="w">      </span><span class="n">rclcpp</span><span class="o">::</span><span class="n">shutdown</span><span class="p">();</span>
-<span class="w">    </span><span class="p">};</span>
-
-<span class="w">  </span><span class="n">client</span><span class="o">-&gt;</span><span class="n">async_send_goal</span><span class="p">(</span><span class="n">goal</span><span class="p">,</span><span class="w"> </span><span class="n">send_goal_options</span><span class="p">);</span>
-<span class="w">  </span><span class="n">rclcpp</span><span class="o">::</span><span class="n">spin</span><span class="p">(</span><span class="n">node</span><span class="p">);</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">result_future</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="o">-&gt;</span><span class="n">async_get_result</span><span class="p">(</span><span class="n">goal_handle</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rclcpp</span><span class="o">::</span><span class="n">spin_until_future_complete</span><span class="p">(</span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">result_future</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span>
+<span class="w">    </span><span class="n">rclcpp</span><span class="o">::</span><span class="n">FutureReturnCode</span><span class="o">::</span><span class="n">SUCCESS</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">result_future</span><span class="p">.</span><span class="n">get</span><span class="p">().</span><span class="n">result</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">result</span><span class="o">-&gt;</span><span class="n">error_code</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">FollowJointTrajectory</span><span class="o">::</span><span class="n">Result</span><span class="o">::</span><span class="n">SUCCESSFUL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">RCLCPP_INFO</span><span class="p">(</span><span class="n">node</span><span class="o">-&gt;</span><span class="n">get_logger</span><span class="p">(),</span><span class="w"> </span><span class="s">"Trajectory executed successfully"</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">RCLCPP_ERROR</span><span class="p">(</span>
+<span class="w">      </span><span class="n">node</span><span class="o">-&gt;</span><span class="n">get_logger</span><span class="p">(),</span><span class="w"> </span><span class="s">"Trajectory failed: %d %s"</span><span class="p">,</span>
+<span class="w">      </span><span class="n">result</span><span class="o">-&gt;</span><span class="n">error_code</span><span class="p">,</span><span class="w"> </span><span class="n">result</span><span class="o">-&gt;</span><span class="n">error_string</span><span class="p">.</span><span class="n">c_str</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="n">rclcpp</span><span class="o">::</span><span class="n">shutdown</span><span class="p">();</span>
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="p">}</span>
 </pre></div>
@@ -761,18 +786,20 @@ waits for the result.</p>
 <div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span class="nt">&lt;depend&gt;</span>rclcpp<span class="nt">&lt;/depend&gt;</span>
 <span class="nt">&lt;depend&gt;</span>rclcpp_action<span class="nt">&lt;/depend&gt;</span>
 <span class="nt">&lt;depend&gt;</span>control_msgs<span class="nt">&lt;/depend&gt;</span>
-<span class="nt">&lt;depend&gt;</span>trajectory_msgs<span class="nt">&lt;/depend&gt;</span>
+<span class="nt">&lt;depend&gt;</span>sensor_msgs<span class="nt">&lt;/depend&gt;</span>
 </pre></div>
 </div>
 <p>And in <code class="docutils literal notranslate"><span class="pre">CMakeLists.txt</span></code>:</p>
 <div class="highlight-cmake notranslate"><div class="highlight"><pre><span></span><span class="nb">find_package</span><span class="p">(</span><span class="s">rclcpp</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span>
 <span class="nb">find_package</span><span class="p">(</span><span class="s">rclcpp_action</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span>
 <span class="nb">find_package</span><span class="p">(</span><span class="s">control_msgs</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span>
-<span class="nb">find_package</span><span class="p">(</span><span class="s">trajectory_msgs</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span>
+<span class="nb">find_package</span><span class="p">(</span><span class="s">sensor_msgs</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span>
 
 <span class="nb">add_executable</span><span class="p">(</span><span class="s">trajectory_client</span><span class="w"> </span><span class="s">src/trajectory_client.cpp</span><span class="p">)</span>
 <span class="nb">ament_target_dependencies</span><span class="p">(</span><span class="s">trajectory_client</span>
-<span class="w">  </span><span class="s">rclcpp</span><span class="w"> </span><span class="s">rclcpp_action</span><span class="w"> </span><span class="s">control_msgs</span><span class="w"> </span><span class="s">trajectory_msgs</span><span class="p">)</span>
+<span class="w">  </span><span class="s">rclcpp</span><span class="w"> </span><span class="s">rclcpp_action</span><span class="w"> </span><span class="s">control_msgs</span><span class="w"> </span><span class="s">sensor_msgs</span><span class="p">)</span>
+
+<span class="nb">install</span><span class="p">(</span><span class="s">TARGETS</span><span class="w"> </span><span class="s">trajectory_client</span><span class="w"> </span><span class="s">DESTINATION</span><span class="w"> </span><span class="s">lib/</span><span class="o">${</span><span class="nv">PROJECT_NAME</span><span class="o">}</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -780,7 +807,7 @@ waits for the result.</p>
 <h2>Python Example: Read Robot State<a class="headerlink" href="#python-example-read-robot-state" title="Link to this heading">#</a></h2>
 <p>This example subscribes to <code class="docutils literal notranslate"><span class="pre">/joint_states</span></code> and prints the current joint
 positions. The <code class="docutils literal notranslate"><span class="pre">joint_state_broadcaster</span></code> node publishes this topic at 100 Hz
-with 8 values (6 joints + 2 gripper fingers).</p>
+with the 6 arm joints. The CR3A config adds 2 gripper joints at the end.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="ch">#!/usr/bin/env python3</span>
 <span class="sd">"""Subscribe to /joint_states and print joint positions."""</span>
 
@@ -797,9 +824,9 @@ with 8 values (6 joints + 2 gripper fingers).</p>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_callback</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">):</span>
-        <span class="c1"># msg.name: 8 names (joint1-6 + picker_1_joint, picker_2_joint)</span>
-        <span class="c1"># msg.position: 8 values in radians</span>
-        <span class="c1"># msg.velocity: 8 values in rad/s (gripper velocities are always 0.0)</span>
+        <span class="c1"># msg.name: joint1-6, plus picker_1_joint and picker_2_joint (CR3A)</span>
+        <span class="c1"># msg.position: arm joints in radians</span>
+        <span class="c1"># msg.velocity: arm joints in rad/s</span>
         <span class="n">joint_positions</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">position</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
             <span class="sa">f</span><span class="s1">'Positions: '</span> <span class="o">+</span>
@@ -820,20 +847,23 @@ with 8 values (6 joints + 2 gripper fingers).</p>
 </pre></div>
 </div>
 <p><strong>Run the example:</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>joint_state_reader.py
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wros<span class="w"> </span>python3<span class="w"> </span>/home/admin/workspaces/movensys_ws/src/wmx-r2/joint_state_reader.py
 </pre></div>
 </div>
-<p>Expected output (values depend on current robot position):</p>
+<p>Expected output on a CR3A (values depend on current robot position):</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>[joint_state_reader] Positions: joint1=0.0012, joint2=-0.3021, joint3=0.1500, joint4=0.0003, joint5=0.0998, joint6=-0.0001, picker_1_joint=0.0000, picker_2_joint=0.0000
 </pre></div>
 </div>
 </section>
-<section id="python-example-monitor-axis-state-and-control-gripper">
-<h2>Python Example: Monitor Axis State and Control Gripper<a class="headerlink" href="#python-example-monitor-axis-state-and-control-gripper" title="Link to this heading">#</a></h2>
-<p>This example shows how to query the engine status, monitor detailed axis
-diagnostics, and control the gripper – combining services and topics.</p>
+<section id="python-example-check-the-engine-and-control-the-gripper">
+<h2>Python Example: Check the Engine and Control the Gripper<a class="headerlink" href="#python-example-check-the-engine-and-control-the-gripper" title="Link to this heading">#</a></h2>
+<p>This example queries the engine status, then closes and opens the gripper. Launch
+WMX R2 with <code class="docutils literal notranslate"><span class="pre">use_gripper:=true</span></code>; without it <code class="docutils literal notranslate"><span class="pre">/wmx/set_gripper</span></code> does not
+exist. For live axis diagnostics, subscribe to <code class="docutils literal notranslate"><span class="pre">/wmx/axes/status</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="ch">#!/usr/bin/env python3</span>
 <span class="sd">"""Query engine status and control gripper."""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">rclpy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rclpy.node</span><span class="w"> </span><span class="kn">import</span> <span class="n">Node</span>
@@ -893,7 +923,7 @@ diagnostics, and control the gripper – combining services and topics.</p>
 
     <span class="c1"># Close gripper, wait, then open</span>
     <span class="n">controller</span><span class="o">.</span><span class="n">set_gripper</span><span class="p">(</span><span class="n">close</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="kn">import</span><span class="w"> </span><span class="nn">time</span><span class="p">;</span> <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span>
+    <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span>
     <span class="n">controller</span><span class="o">.</span><span class="n">set_gripper</span><span class="p">(</span><span class="n">close</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
     <span class="n">controller</span><span class="o">.</span><span class="n">destroy_node</span><span class="p">()</span>
@@ -905,48 +935,37 @@ diagnostics, and control the gripper – combining services and topics.</p>
 </pre></div>
 </div>
 </section>
-<section id="using-with-moveit2-python-api">
-<h2>Using with MoveIt2 Python API<a class="headerlink" href="#using-with-moveit2-python-api" title="Link to this heading">#</a></h2>
-<p>If MoveIt2 is installed and configured for your robot, you can use the
-<code class="docutils literal notranslate"><span class="pre">MoveGroupInterface</span></code> to plan and execute trajectories. MoveIt2 internally
-sends goals to the same <code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code> action server.</p>
+<section id="python-example-move-with-moveit2">
+<h2>Python Example: Move with MoveIt2<a class="headerlink" href="#python-example-move-with-moveit2" title="Link to this heading">#</a></h2>
+<p>When MoveIt2 is running (see <a class="reference internal" href="moveit2_integration.html"><span class="doc">MoveIt2 Motion Planning</span></a>), call the
+<code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/*</span></code> services. MoveIt2 plans a collision-free path from the current
+position and sends it to the same <code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code> action server.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="sd">"""MoveIt2 Python example using moveit_py."""</span>
+<span class="sd">"""Move joints through the moveit2_api services."""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">rclpy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rclpy.node</span><span class="w"> </span><span class="kn">import</span> <span class="n">Node</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">movensys_manipulator_moveit_config.srv</span><span class="w"> </span><span class="kn">import</span> <span class="n">MoveJoints</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
     <span class="n">rclpy</span><span class="o">.</span><span class="n">init</span><span class="p">()</span>
     <span class="n">node</span> <span class="o">=</span> <span class="n">Node</span><span class="p">(</span><span class="s1">'moveit2_example'</span><span class="p">)</span>
-
-    <span class="c1"># MoveIt2 Python bindings (moveit_py) require the MoveIt configuration</span>
-    <span class="c1"># package for your robot to be available.</span>
-    <span class="c1">#</span>
-    <span class="c1"># The typical workflow is:</span>
-    <span class="c1"># 1. Launch the WMX R2 manipulator nodes (provides /joint_states)</span>
-    <span class="c1"># 2. Launch MoveIt2 with your robot's config package</span>
-    <span class="c1"># 3. Use MoveGroupInterface to plan and execute</span>
-    <span class="c1">#</span>
-    <span class="c1"># Example using the MoveIt2 Python API:</span>
-    <span class="c1">#</span>
-    <span class="c1">#   from moveit.planning import MoveItPy</span>
-    <span class="c1">#   moveit = MoveItPy(node_name="moveit_py_node")</span>
-    <span class="c1">#   arm = moveit.get_planning_component("manipulator_arm")</span>
-    <span class="c1">#   arm.set_start_state_to_current_state()</span>
-    <span class="c1">#   arm.set_goal_state(configuration_name="home")</span>
-    <span class="c1">#   plan = arm.plan()</span>
-    <span class="c1">#   if plan:</span>
-    <span class="c1">#       arm.execute()</span>
-
-    <span class="n">node</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-        <span class="s1">'MoveIt2 integration requires:</span><span class="se">\n</span><span class="s1">'</span>
-        <span class="s1">'  1. WMX R2 manipulator nodes running</span><span class="se">\n</span><span class="s1">'</span>
-        <span class="s1">'  2. MoveIt2 config package for your robot</span><span class="se">\n</span><span class="s1">'</span>
-        <span class="s1">'  3. MoveIt2 move_group node running</span><span class="se">\n</span><span class="s1">'</span>
-        <span class="s1">'See: ros2 launch &lt;your_moveit_config&gt; move_group.launch.py'</span>
+    <span class="n">client</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">create_client</span><span class="p">(</span>
+        <span class="n">MoveJoints</span><span class="p">,</span> <span class="s1">'/wmx/moveit2/relative_joint_movement'</span>
     <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">client</span><span class="o">.</span><span class="n">wait_for_service</span><span class="p">(</span><span class="n">timeout_sec</span><span class="o">=</span><span class="mf">10.0</span><span class="p">):</span>
+        <span class="n">node</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s1">'moveit2_api is not running'</span><span class="p">)</span>
+        <span class="k">return</span>
+
+    <span class="n">request</span> <span class="o">=</span> <span class="n">MoveJoints</span><span class="o">.</span><span class="n">Request</span><span class="p">()</span>
+    <span class="n">request</span><span class="o">.</span><span class="n">joint_names</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'joint1'</span><span class="p">]</span>
+    <span class="n">request</span><span class="o">.</span><span class="n">joint_values</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.2</span><span class="p">]</span>          <span class="c1"># radians, relative</span>
+    <span class="n">future</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">call_async</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+    <span class="n">rclpy</span><span class="o">.</span><span class="n">spin_until_future_complete</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">future</span><span class="p">)</span>   <span class="c1"># returns after the move</span>
+
+    <span class="n">result</span> <span class="o">=</span> <span class="n">future</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+    <span class="n">node</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s1">'success=</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">success</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">message</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
 
     <span class="n">node</span><span class="o">.</span><span class="n">destroy_node</span><span class="p">()</span>
     <span class="n">rclpy</span><span class="o">.</span><span class="n">shutdown</span><span class="p">()</span>
@@ -956,10 +975,11 @@ sends goals to the same <code class="docutils literal notranslate"><span class="
     <span class="n">main</span><span class="p">()</span>
 </pre></div>
 </div>
-<p>MoveIt2 handles trajectory planning, collision avoidance, and sends the
-result to the <code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code> via the
-<code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code> action. See
-<a class="reference internal" href="moveit2_integration.html"><span class="doc">MoveIt2 Motion Planning</span></a> for configuration details.</p>
+<p>The service types live in the manipulator container, so save this script in
+<code class="docutils literal notranslate"><span class="pre">~/workspaces/movensys_ws/src/movensys-manipulator</span></code> and run it with <code class="docutils literal notranslate"><span class="pre">mros</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mros<span class="w"> </span>python3<span class="w"> </span>/home/admin/workspaces/movensys_ws/src/movensys-manipulator/moveit2_example.py
+</pre></div>
+</div>
 </section>
 <section id="direct-axis-control">
 <h2>Direct Axis Control<a class="headerlink" href="#direct-axis-control" title="Link to this heading">#</a></h2>
@@ -970,8 +990,10 @@ call the <code class="docutils literal notranslate"><span class="pre">/wmx/axes/
 <p><strong>These are services, not topics.</strong> Every one of them returns
 <code class="docutils literal notranslate"><span class="pre">success</span></code> and a per-axis <code class="docutils literal notranslate"><span class="pre">message</span></code>, and every one of them is refused
 while a controller listed in <code class="docutils literal notranslate"><span class="pre">motion_controllers</span></code> is <code class="docutils literal notranslate"><span class="pre">active</span></code>. Read
-the response — a silent publish that does nothing is not a failure mode
-here, but a <code class="docutils literal notranslate"><span class="pre">success:</span> <span class="pre">false</span></code> you ignored is.</p>
+the response: a refused command moves nothing.</p>
+<p>Values are in <strong>axis user units</strong>, which come from the WMX parameter file.
+For the arm files used with MoveIt2 one unit is <strong>1 rad</strong>; for the
+<code class="docutils literal notranslate"><span class="pre">*_deg.xml</span></code> files it is 1 degree. See <a class="reference internal" href="../try_your_robot/robot_parameters.html#other-axis-units"><span class="std std-ref">Degree and rpm axes</span></a>.</p>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="ch">#!/usr/bin/env python3</span>
 <span class="sd">"""Direct axis control through the /wmx/axes/* services."""</span>
@@ -1006,7 +1028,7 @@ here, but a <code class="docutils literal notranslate"><span class="pre">success
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">response</span><span class="o">.</span><span class="n">success</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">move_absolute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">targets</span><span class="p">,</span> <span class="n">vel</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span> <span class="n">acc</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span> <span class="n">dec</span><span class="o">=</span><span class="mf">10.0</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">move_absolute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">targets</span><span class="p">,</span> <span class="n">vel</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">acc</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">dec</span><span class="o">=</span><span class="mf">0.5</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Move to an absolute target, in axis user units."""</span>
         <span class="n">req</span> <span class="o">=</span> <span class="n">StartAxesPose</span><span class="o">.</span><span class="n">Request</span><span class="p">()</span>
         <span class="n">req</span><span class="o">.</span><span class="n">axis</span> <span class="o">=</span> <span class="n">axes</span>
@@ -1016,7 +1038,7 @@ here, but a <code class="docutils literal notranslate"><span class="pre">success
         <span class="n">req</span><span class="o">.</span><span class="n">dec</span> <span class="o">=</span> <span class="p">[</span><span class="n">dec</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">axes</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pos</span><span class="p">,</span> <span class="n">req</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">move_relative</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">displacements</span><span class="p">,</span> <span class="n">vel</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span> <span class="n">acc</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span> <span class="n">dec</span><span class="o">=</span><span class="mf">10.0</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">move_relative</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">displacements</span><span class="p">,</span> <span class="n">vel</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">acc</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">dec</span><span class="o">=</span><span class="mf">0.5</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Move by a displacement from wherever the axes are now."""</span>
         <span class="n">req</span> <span class="o">=</span> <span class="n">StartAxesPose</span><span class="o">.</span><span class="n">Request</span><span class="p">()</span>
         <span class="n">req</span><span class="o">.</span><span class="n">axis</span> <span class="o">=</span> <span class="n">axes</span>
@@ -1026,7 +1048,7 @@ here, but a <code class="docutils literal notranslate"><span class="pre">success
         <span class="n">req</span><span class="o">.</span><span class="n">dec</span> <span class="o">=</span> <span class="p">[</span><span class="n">dec</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">axes</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_mov</span><span class="p">,</span> <span class="n">req</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">move_velocity</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">velocities</span><span class="p">,</span> <span class="n">acc</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span> <span class="n">dec</span><span class="o">=</span><span class="mf">10.0</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">move_velocity</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">velocities</span><span class="p">,</span> <span class="n">acc</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">dec</span><span class="o">=</span><span class="mf">0.5</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Run at constant velocity until stopped. Sign selects direction."""</span>
         <span class="n">req</span> <span class="o">=</span> <span class="n">StartAxesVelocity</span><span class="o">.</span><span class="n">Request</span><span class="p">()</span>
         <span class="n">req</span><span class="o">.</span><span class="n">axis</span> <span class="o">=</span> <span class="n">axes</span>
@@ -1047,8 +1069,9 @@ here, but a <code class="docutils literal notranslate"><span class="pre">success
     <span class="n">rclpy</span><span class="o">.</span><span class="n">init</span><span class="p">()</span>
     <span class="n">ctrl</span> <span class="o">=</span> <span class="n">DirectAxisControl</span><span class="p">()</span>
 
-    <span class="n">ctrl</span><span class="o">.</span><span class="n">move_relative</span><span class="p">([</span><span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mf">10.0</span><span class="p">])</span>    <span class="c1"># +10 user units on axis 0</span>
-    <span class="n">ctrl</span><span class="o">.</span><span class="n">stop</span><span class="p">([</span><span class="mi">0</span><span class="p">])</span>
+    <span class="c1"># +0.1 user units on axis 0 (0.1 rad with a radian parameter file).</span>
+    <span class="c1"># The call returns as soon as the move starts, not when it ends.</span>
+    <span class="n">ctrl</span><span class="o">.</span><span class="n">move_relative</span><span class="p">([</span><span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">])</span>
 
     <span class="n">ctrl</span><span class="o">.</span><span class="n">destroy_node</span><span class="p">()</span>
     <span class="n">rclpy</span><span class="o">.</span><span class="n">shutdown</span><span class="p">()</span>
@@ -1061,15 +1084,15 @@ here, but a <code class="docutils literal notranslate"><span class="pre">success
 <section id="taking-the-axes-from-a-controller">
 <h3>Taking the axes from a controller<a class="headerlink" href="#taking-the-axes-from-a-controller" title="Link to this heading">#</a></h3>
 <p>If these calls return <code class="docutils literal notranslate"><span class="pre">success:</span> <span class="pre">false</span></code> with a message about a controller,
-a motion controller is active and owns the axes. Deactivate it first:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">wmx_r2_message.srv</span><span class="w"> </span><span class="kn">import</span> <span class="n">SetNodeState</span>
-
-<span class="n">client</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">create_client</span><span class="p">(</span><span class="n">SetNodeState</span><span class="p">,</span> <span class="s1">'/wmx/lifecycle/set_node_state'</span><span class="p">)</span>
-<span class="n">req</span> <span class="o">=</span> <span class="n">SetNodeState</span><span class="o">.</span><span class="n">Request</span><span class="p">()</span>
-<span class="n">req</span><span class="o">.</span><span class="n">node_name</span> <span class="o">=</span> <span class="s1">'joint_trajectory_controller'</span>
-<span class="n">req</span><span class="o">.</span><span class="n">transition</span> <span class="o">=</span> <span class="s1">'deactivate'</span>
+a motion controller is active and owns the axes. Deactivate <strong>every</strong> controller
+listed in <code class="docutils literal notranslate"><span class="pre">motion_controllers</span></code>. The arm configs list two:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wros<span class="w"> </span>ros2<span class="w"> </span>service<span class="w"> </span>call<span class="w"> </span>/wmx/lifecycle/set_node_state<span class="w"> </span>wmx_r2_message/srv/SetNodeState<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s1">'"{node_name: joint_trajectory_controller, transition: deactivate}"'</span>
+wros<span class="w"> </span>ros2<span class="w"> </span>service<span class="w"> </span>call<span class="w"> </span>/wmx/lifecycle/set_node_state<span class="w"> </span>wmx_r2_message/srv/SetNodeState<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s1">'"{node_name: joint_position_controller, transition: deactivate}"'</span>
 </pre></div>
 </div>
+<p>Send the same calls with <code class="docutils literal notranslate"><span class="pre">transition:</span> <span class="pre">activate</span></code> to give the axes back.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>Do <strong>not</strong> deactivate <code class="docutils literal notranslate"><span class="pre">joint_state_broadcaster</span></code> to free the axes. It
@@ -1164,7 +1187,6 @@ the same order</strong>, in all three motion nodes:</p>
 <span class="w">    </span><span class="nt">joint_feedback_rate</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span><span class="w">         </span><span class="c1"># Hz</span>
 <span class="w">    </span><span class="nt">joint_name</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"joint1"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint2"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint3"</span><span class="p p-Indicator">,</span>
 <span class="w">                 </span><span class="s">"joint4"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint5"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint6"</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">gripper_joint_name</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"picker_1_joint"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"picker_2_joint"</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">encoder_joint_topic</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/joint_states</span>
 
 <span class="nt">joint_trajectory_controller</span><span class="p">:</span>
@@ -1173,6 +1195,21 @@ the same order</strong>, in all three motion nodes:</p>
 <span class="w">    </span><span class="nt">joint_name</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"joint1"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint2"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint3"</span><span class="p p-Indicator">,</span>
 <span class="w">                 </span><span class="s">"joint4"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint5"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint6"</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">joint_trajectory_action</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/my_robot_arm_controller/follow_joint_trajectory</span>
+
+<span class="nt">joint_position_controller</span><span class="p">:</span><span class="w">           </span><span class="c1"># MoveIt Servo stream</span>
+<span class="w">  </span><span class="nt">ros__parameters</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">joint_axes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">joint_name</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"joint1"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint2"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint3"</span><span class="p p-Indicator">,</span>
+<span class="w">                 </span><span class="s">"joint4"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint5"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"joint6"</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">joint_position_topic</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/my_robot_arm_controller/joint_trajectory</span>
+<span class="w">    </span><span class="nt">max_velocity</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">]</span><span class="w">       </span><span class="c1"># rad/s</span>
+<span class="w">    </span><span class="nt">max_acceleration</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">]</span><span class="w">   </span><span class="c1"># rad/s^2</span>
+
+<span class="nt">wmx_core_motion_node</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">ros__parameters</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">motion_controllers</span><span class="p">:</span><span class="w">              </span><span class="c1"># these own the axes while active</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">joint_trajectory_controller</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">joint_position_controller</span>
 
 <span class="nt">wmx_lifecycle_manager_node</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">ros__parameters</span><span class="p">:</span>
@@ -1185,6 +1222,10 @@ the same order</strong>, in all three motion nodes:</p>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">joint_position_controller</span>
 </pre></div>
 </div>
+<p>This shows the keys to change, not the whole file; keep the other keys from
+the file you copied. If your robot has no gripper, remove the <code class="docutils literal notranslate"><span class="pre">gripper_*</span></code>
+keys and <code class="docutils literal notranslate"><span class="pre">gripper_controller</span></code>. The <code class="docutils literal notranslate"><span class="pre">cr5a</span></code>, <code class="docutils literal notranslate"><span class="pre">ovr6048k1-v</span></code> and
+<code class="docutils literal notranslate"><span class="pre">nachi_mz07</span></code> configs are examples without a gripper.</p>
 <p>The XML path is <strong>not</strong> set in this YAML — it is passed to the launch file
 as <code class="docutils literal notranslate"><span class="pre">wmx_param_file</span></code>, which injects it into the engine node as
 <code class="docutils literal notranslate"><span class="pre">wmx_param_file_path</span></code>.</p>
@@ -1200,7 +1241,8 @@ as <code class="docutils literal notranslate"><span class="pre">wmx_param_file</
 <li><p><strong>Update URDF/SRDF</strong> (if using MoveIt2) – Create a MoveIt2 configuration
 package for your robot with the correct kinematics, joint limits, and
 collision geometry. <code class="docutils literal notranslate"><span class="pre">joint_trajectory_action</span></code> must match the controller
-name in the MoveIt2 controllers YAML.</p></li>
+name in the MoveIt2 controllers YAML, and <code class="docutils literal notranslate"><span class="pre">joint_position_topic</span></code> must match
+<code class="docutils literal notranslate"><span class="pre">command_out_topic</span></code> in the MoveIt Servo YAML.</p></li>
 <li><p><strong>Commission it</strong> – Verify the parameters, then run the low-speed
 single-axis procedure before any coordinated motion. See
 <a class="reference internal" href="../try_your_robot/index.html"><span class="doc">Try Your Robot</span></a>.</p></li>

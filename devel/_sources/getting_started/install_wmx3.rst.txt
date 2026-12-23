@@ -7,11 +7,6 @@ this page and throughout this documentation — goes through ``wros``, which
 runs a command inside the container as **root**, with ROS 2 and the workspace
 already sourced.
 
-.. important::
-
-   The WMX Runtime must be installed **on the host** (``/opt/wmx3/``). The
-   container mounts it; it does not provide it. See :doc:`install_wmx_runtime`.
-
 Clone the repository
 --------------------
 
@@ -28,9 +23,7 @@ Raise the CycloneDDS network buffers
 ------------------------------------
 
 CycloneDDS needs socket buffers well above the kernel's default of about
-200 KB; with the default, large messages are dropped. Raise the limits once
-on the host. The setting persists across reboots, and the manipulator and
-navigation setup pages use the same file:
+200 KB; with the default, large messages are dropped. 
 
 .. code-block:: bash
 
@@ -94,14 +87,8 @@ Build and start the container
 
 .. note::
 
-   - The container mounts ``/etc/eni`` from the host, read-only. Put your ENI
-     files there on the host. See :doc:`../try_your_robot/wmx_web_tools`.
-   - On x86-64, ``/dev/hugepages`` must exist on the host, or the container
-     does not start. Check it with ``ls -d /dev/hugepages``.
-   - The AF_XDP and DPDK network drivers work only in the Jazzy container. See
-     :ref:`the driver table <nic-driver-ros-distro>`.
-   - On arm64, the container does not use the NVIDIA runtime. WMX R2 does not
-     need a GPU.
+   The container mounts ``/etc/eni`` from the host, read-only. Put your ENI
+   files there on the host ``/etc/eni``. See :doc:`../try_your_robot/wmx_web_tools`.
 
 Follow the startup logs, then open a shell:
 
@@ -111,13 +98,6 @@ Follow the startup logs, then open a shell:
 
 Called with no arguments, ``wros`` opens an interactive shell inside the
 container.
-
-.. note::
-
-   The container and image names and the host paths — ``WMX_R2_PACKAGES``,
-   ``WMX3_SDK_PATH`` — come from ``docker/.env``, relative to the ``docker/``
-   directory. Edit that file if your layout differs from the default
-   ``~/workspaces`` one.
 
 Verify Installation
 -------------------

@@ -658,6 +658,7 @@ window.runMermaid = runMermaid;</script>
 <li class="toctree-l2"><a class="reference internal" href="../integration/moveit2_integration.html">MoveIt2 Motion Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/cumotion_integration.html">Isaac cuMotion Accelerated Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/nav2_integration.html">Nav2 Navigation (Mobile Base)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../integration/robot_option_integration.html">WMX3 Robot Option</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/custom_planner.html">Custom Planner Integration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/custom_application.html">Building Custom Applications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/intelligence_integration.html">Natural-Language and Vision Control (VLM / LLM)</a></li>
@@ -767,9 +768,6 @@ document.addEventListener("DOMContentLoaded", function() {
                   
   <section id="testing-wmx-r2">
 <h1>Testing WMX R2<a class="headerlink" href="#testing-wmx-r2" title="Link to this heading">#</a></h1>
-<p>Once WMX R2 is installed and built, you can validate it in two ways: in
-simulation, with no physical hardware, or against real EtherCAT hardware.
-Start with simulation, then move to real hardware.</p>
 <p>Everything on this page uses the <strong>general nodes</strong> — the five robot-agnostic
 nodes in <code class="docutils literal notranslate"><span class="pre">wmx_r2_package</span></code>. They are the lowest layer of WMX R2: no URDF, no
 planner, no robot model. If you can move an axis and read an I/O bit here,
@@ -785,12 +783,6 @@ see <a class="reference internal" href="../getting_started/install_wmx3.html"><s
 no built-in mock hardware mode in ROS. The mode is selected in
 <code class="docutils literal notranslate"><span class="pre">/opt/wmx3/Module.ini</span></code> by enabling either the simulation platform or the
 EtherCAT platform.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p><code class="docutils literal notranslate"><span class="pre">Module.ini</span></code> is part of the WMX Runtime, which lives <strong>on the host</strong> at
-<code class="docutils literal notranslate"><span class="pre">/opt/wmx3/</span></code> and is bind-mounted into the container. Edit it on the host
-and restart the nodes; there is no need to rebuild the image.</p>
-</div>
 <div class="sd-tab-set docutils">
 <input checked="checked" id="sd-tab-item-0" name="sd-tab-set-0" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="sim" for="sd-tab-item-0">

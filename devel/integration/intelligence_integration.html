@@ -211,7 +211,7 @@ const runMermaid = async (rerun) => {
                                     // Apply zoom to the now-rendered diagram, matching
                                     // the decoration visible diagrams receive.
                                     if (true) {
-                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-15c883ef-6b60-4157-8c0a-88317f1b485b]").select(function() {
+                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-38873a84-d474-49ae-b645-e5e8ca74fcf4]").select(function() {
                                             return this.querySelector("svg");
                                         }));
                                     }
@@ -237,7 +237,7 @@ const runMermaid = async (rerun) => {
     if (true) {
         const mermaids_to_add_zoom = 1 === -1 ? mermaids_active.length : 1;
         if(mermaids_to_add_zoom > 0) {
-            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-15c883ef-6b60-4157-8c0a-88317f1b485b]").select(function() {
+            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-38873a84-d474-49ae-b645-e5e8ca74fcf4]").select(function() {
                 return this.querySelector("svg");
             });
             // Wait until every active (visible) diagram has rendered. Deferred
@@ -659,6 +659,7 @@ window.runMermaid = runMermaid;</script>
 <li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html">MoveIt2 Motion Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="cumotion_integration.html">Isaac cuMotion Accelerated Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html">Nav2 Navigation (Mobile Base)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html">WMX3 Robot Option</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_planner.html">Custom Planner Integration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_application.html">Building Custom Applications</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Natural-Language and Vision Control (VLM / LLM)</a></li>
@@ -780,7 +781,7 @@ backend. It runs above a planning backend (MoveIt2) and calls the
 <section id="architecture">
 <h2>Architecture<a class="headerlink" href="#architecture" title="Link to this heading">#</a></h2>
 <figure class="align-default" id="id1">
-<pre data-zoom-id="id-15c883ef-6b60-4157-8c0a-88317f1b485b" class="mermaid">
+<pre data-zoom-id="id-38873a84-d474-49ae-b645-e5e8ca74fcf4" class="mermaid">
         flowchart LR
     USER[&quot;Voice / text&lt;br/&gt;instruction&quot;]
     WHISPER[&quot;Whisper STT&quot;]
@@ -842,10 +843,13 @@ and the ROS2 bridge node</p></td>
 <td><p>Long-term memory / retrieval for the language model
 (<code class="docutils literal notranslate"><span class="pre">MEMORY_*</span></code> settings)</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Arize Phoenix</strong> (optional)</p></td>
+<tr class="row-even"><td><p><strong>Embedding server</strong> (TEI)</p></td>
+<td><p>Turns text into vectors for the memory. Starts together with Qdrant</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Arize Phoenix</strong> (optional)</p></td>
 <td><p>Tracing and observability for model calls (<code class="docutils literal notranslate"><span class="pre">PHOENIX_*</span></code> settings)</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>ROS2 bridge</strong> (<code class="docutils literal notranslate"><span class="pre">movensys_vlm/ros2_node.py</span></code>)</p></td>
+<tr class="row-even"><td><p><strong>ROS2 bridge</strong> (<code class="docutils literal notranslate"><span class="pre">movensys_vlm/ros2_node.py</span></code>)</p></td>
 <td><p>Subscribes to robot state, camera, and perception topics and calls the
 WMX R2 / MoveIt2 motion services</p></td>
 </tr>
@@ -902,9 +906,21 @@ interfaces:</p>
 <td><p>subscribe</p></td>
 <td><p>RGB, depth, and camera info for the VLM and UI</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/piece_1</span></code>, <code class="docutils literal notranslate"><span class="pre">/piece_2</span></code>, <code class="docutils literal notranslate"><span class="pre">/dice</span></code>, <code class="docutils literal notranslate"><span class="pre">/yolo_*</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/eef_pose</span></code>, <code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/eef_rpy</span></code></p></td>
 <td><p>subscribe</p></td>
-<td><p>Detected object poses from the YOLO detectors</p></td>
+<td><p>Live end-effector pose for the UI</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/board</span></code>, <code class="docutils literal notranslate"><span class="pre">/piece_1</span></code>, <code class="docutils literal notranslate"><span class="pre">/piece_2</span></code>, <code class="docutils literal notranslate"><span class="pre">/dice</span></code></p></td>
+<td><p>subscribe</p></td>
+<td><p>Object poses (<code class="docutils literal notranslate"><span class="pre">geometry_msgs/Pose</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/yolo_dice_detector/dice_number</span></code></p></td>
+<td><p>subscribe</p></td>
+<td><p>Number on the dice (<code class="docutils literal notranslate"><span class="pre">std_msgs/Int32</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/yolo_dice_detector/debug_image</span></code>, <code class="docutils literal notranslate"><span class="pre">/yolo_cube_detector/debug_image</span></code></p></td>
+<td><p>subscribe</p></td>
+<td><p>Detector debug images for the UI</p></td>
 </tr>
 </tbody>
 </table>
@@ -920,7 +936,8 @@ from the <code class="docutils literal notranslate"><span class="pre">movensys_m
 <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/vlm/memory</span></code>, <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/api/whisper/transcribe</span></code></p></li>
 <li><p><strong>Motion</strong> — <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/api/move/absolute_cartesian_base</span></code>,
 <code class="docutils literal notranslate"><span class="pre">/api/move/relative_cartesian_base</span></code>, <code class="docutils literal notranslate"><span class="pre">/api/move/relative_cartesian_tool</span></code>,
-<code class="docutils literal notranslate"><span class="pre">/api/move/joint_absolute</span></code>, <code class="docutils literal notranslate"><span class="pre">/api/move/joint_relative</span></code>,
+<code class="docutils literal notranslate"><span class="pre">/api/move/absolute_joint_pose</span></code>, <code class="docutils literal notranslate"><span class="pre">/api/move/joint_absolute</span></code>,
+<code class="docutils literal notranslate"><span class="pre">/api/move/joint_relative</span></code>,
 <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/api/services/gripper</span></code></p></li>
 <li><p><strong>State streams</strong> — WebSocket endpoints under <code class="docutils literal notranslate"><span class="pre">/api/stream/*</span></code> for
 end-effector pose, joint states, and camera feeds</p></li>
@@ -960,34 +977,44 @@ end-effector pose, joint states, and camera feeds</p></li>
 <td><p>6333</p></td>
 <td><p>Long-term vector memory</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">movensys_robopoly</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">embed</span></code> (TEI)</p></td>
+<td><p>9020</p></td>
+<td><p>Text embeddings for the vector memory</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">movensys_robopoly</span></code></p></td>
 <td><p>7999</p></td>
 <td><p>The Robopoly sample application</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">phoenix</span></code> (optional)</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">phoenix</span></code> (optional)</p></td>
 <td><p>6006</p></td>
 <td><p>LLM trace UI</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<div class="admonition important">
-<p class="admonition-title">Important</p>
-<p>Local model weights must already be under <code class="docutils literal notranslate"><span class="pre">movensys_vlm/models/</span></code> —
-Gemma 4 E2B/E4B, Whisper large-v3, and the embedding model. Nothing is
-downloaded for you.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Each service downloads its model from Hugging Face into
+<code class="docutils literal notranslate"><span class="pre">movensys_vlm/models/</span></code> on the first start, so the first start needs
+internet access and takes longer. Later starts reuse the files. The models
+are set in <code class="docutils literal notranslate"><span class="pre">movensys_vlm/docker/.env</span></code>: Gemma 4 E4B for the VLM, Whisper
+large-v3 (large-v3-turbo in OpenVINO format on Intel), and
+multilingual-e5-small for the embeddings.</p>
 </div>
-<p>Set the accelerator and architecture, then bring the stack up <strong>in this
-order</strong> — each service depends on the one before it:</p>
+<p>The ROS 2 bridge must use the same <code class="docutils literal notranslate"><span class="pre">ROS_DISTRO</span></code>, <code class="docutils literal notranslate"><span class="pre">ROS_DOMAIN_ID</span></code> and
+<code class="docutils literal notranslate"><span class="pre">RMW_IMPLEMENTATION</span></code> as WMX R2 and the manipulator container. It also builds
+its service types from <code class="docutils literal notranslate"><span class="pre">movensys-manipulator</span></code>, so clone that repository to
+<code class="docutils literal notranslate"><span class="pre">~/workspaces/movensys_ws/src/movensys-manipulator</span></code> first.</p>
+<p>Set the accelerator and architecture, then start the services:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">XPU_CORE</span><span class="o">=</span>nvidia-gpu<span class="w">        </span><span class="c1"># {nvidia-gpu, intel-xpu}</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">CPU_ARCH</span><span class="o">=</span>x86-64<span class="w">            </span><span class="c1"># {x86-64, arm64}</span>
 
 <span class="nb">cd</span><span class="w"> </span>~/workspaces/movensys-intelligence/movensys_vlm/docker
 
-<span class="c1"># 1. Serve the VLM/LLM with vLLM</span>
+<span class="c1"># 1. Serve the VLM/LLM with vLLM (not on Intel Panther Lake, see below)</span>
 <span class="nv">COMPOSE_PROFILES</span><span class="o">=</span><span class="nv">$XPU_CORE</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>vllm.yaml<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
 
-<span class="c1"># 2. Vector-DB memory (profile is CPU_ARCH, not XPU_CORE)</span>
+<span class="c1"># 2. Vector-DB memory and embeddings (profile is CPU_ARCH, not XPU_CORE)</span>
 <span class="nv">COMPOSE_PROFILES</span><span class="o">=</span><span class="nv">$CPU_ARCH</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>vectordb.yaml<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
 
 <span class="c1"># 3. Speech-to-text</span>
@@ -997,14 +1024,16 @@ order</strong> — each service depends on the one before it:</p>
 <span class="nv">COMPOSE_PROFILES</span><span class="o">=</span><span class="nv">$XPU_CORE</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>movensys_vlm.yaml<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
 </pre></div>
 </div>
-<p>Intel Panther Lake builds vLLM on a separate path:</p>
+<p>On Intel Panther Lake, vLLM does not run in Docker. Replace step 1 with these
+scripts, which build and run vLLM on the host. The other steps are the same:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>~/workspaces/movensys-intelligence/movensys_vlm/docker
-./vllm-intel-build.sh
-./vllm-intel-run.sh
+./vllm-intel-build.sh<span class="w">     </span><span class="c1"># once</span>
+./vllm-intel-run.sh<span class="w">       </span><span class="c1"># keeps running in this terminal</span>
 </pre></div>
 </div>
-<p>Wait until the vLLM container logs <code class="docutils literal notranslate"><span class="pre">application</span> <span class="pre">startup</span> <span class="pre">complete</span></code> before
-sending requests. A pick-and-place example is included in the repository:</p>
+<p>Wait until vLLM logs <code class="docutils literal notranslate"><span class="pre">application</span> <span class="pre">startup</span> <span class="pre">complete</span></code> before sending requests.
+A pick-and-place example is included in the repository. <strong>It moves the arm</strong>, and
+its positions are for the CR3A Robopoly setup:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>~/workspaces/movensys-intelligence
 python3<span class="w"> </span>movensys_sample/movensys_robopoly/pick_and_place.py<span class="w"> </span>red_cube<span class="w"> </span>GO<span class="w"> </span><span class="nb">true</span>
 </pre></div>

@@ -16,10 +16,7 @@ handles both cyclic process data (PDO) and configuration data (SDO) on the bus.
    With WMX there is no separate motion controller. The PC runs the software
    motion engine and talks to the servo drives directly over EtherCAT.
 
-Running the motion on a single PC removes the separate controller box and the
-cabling that connects it. This shrinks the overall footprint and lowers the
-parts count and cost. It is also what makes One-Chip Physical AI possible: the
-motion runs on the same chip as the AI that decides it. The motion runs in software on a real-time kernel instead of on fixed controller
+The motion runs in software on a real-time kernel instead of on fixed controller
 hardware. WMX software motion drives up to 128 axes on a 31.25 µs to 1 ms cycle and keeps
 deterministic real-time performance.
 
@@ -35,15 +32,6 @@ the highest EtherCAT master. It exposes more than 200
 APIs for trajectory conversion, EtherCAT and fieldbus communication, digital and
 analog I/O, and engine control. Users can build applications in C, C++, C#, or
 Python. This is the same engine that WMX R2 drives underneath the ROS2 layer.
-
-WMX has been proven over 25 years in demanding industrial fields such as
-semiconductor and precision robotics. The runtime is free to evaluate in renewable 
-6-hour sessions that you extend by restarting the engine. A commercial license removes the time
-limit for production use.
-
-With the real-time kernel in place (see :doc:`computer_setup`), install the WMX
-runtime, isolate the CPU cores for the real-time threads, and point the runtime
-at the EtherCAT NIC.
 
 1. Install the WMX runtime
 --------------------------
@@ -109,13 +97,8 @@ keeping housekeeping work off them. The examples below reserve core ``3`` for th
 control loop and core ``2`` for the universal NIC kernel driver, so both cores
 are isolated on every platform.
 
-The kernel parameters are the same on every CPU architecture; only where you
-put them depends on the bootloader your system uses. Select the tab that matches
-your bootloader:
-
-.. code-block:: text
-
-   isolcpus=2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1 acpi_irq_nobalance noirqbalance
+Select the tab that matches your bootloader, or the Intel Core Ultra tab if you
+have one of those chips:
 
 .. tab-set::
 
@@ -152,19 +135,31 @@ your bootloader:
 
          sudo reboot
 
-.. tip:: **Tighter timing on Intel Core Ultra.**
+   .. tab-item:: Intel Core Ultra
+      :sync: intel-core-ultra
 
-   For the most consistent latency, use this line in
-   ``GRUB_CMDLINE_LINUX_DEFAULT`` instead:
+      For tighter timing on Intel Core Ultra (GRUB), use this line **instead
+      of** the one in the GRUB tab. Edit ``/etc/default/grub`` and set
+      ``GRUB_CMDLINE_LINUX_DEFAULT``:
 
-   .. code-block:: text
+      .. code-block:: text
 
-      GRUB_CMDLINE_LINUX_DEFAULT="isolcpus=managed_irq,domain,2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1 intel_pstate=disable processor.max_cstate=1 idle=poll"
+         GRUB_CMDLINE_LINUX_DEFAULT="isolcpus=managed_irq,domain,2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1 intel_pstate=disable processor.max_cstate=1 idle=poll"
 
-   - ``idle=poll`` uses more power to get lower latency. Measure with
-     ``cyclictest`` to confirm it helps on your hardware.
-   - Core Ultra chips mix P-cores, E-cores and LP-E-cores. Pin the control
-     loop to isolated **P-cores**.
+      If you already added the GRUB tab's isolation parameters to
+      ``GRUB_CMDLINE_LINUX``, remove them so they are not set twice.
+
+      Apply the change and reboot:
+
+      .. code-block:: bash
+
+         sudo update-grub
+         sudo reboot
+
+      - ``idle=poll`` uses more power to get lower latency. Measure with
+        ``cyclictest`` to confirm it helps on your hardware.
+      - Core Ultra chips mix P-cores, E-cores and LP-E-cores. Pin the control
+        loop to isolated **P-cores**.
 
 **Pin the WMX engine to the isolated core.** Isolating the core keeps other work
 off it; you still have to tell the WMX engine to run there. Edit
@@ -252,70 +247,38 @@ WMX3's EtherCAT platform (``ec_platform.so``) sends and receives frames either
 through a NIC-driver DLL (``Sock_raw``, ``AF_XDP``, and ``DPDK``) or through a dedicated real-time NIC kernel driver
 (``rt_*.ko``). Pick the driver that matches your transport:
 
+.. _nic-driver-ros-distro:
+
 .. list-table::
    :header-rows: 1
-   :widths: 22 42 36
+   :widths: 20 34 30 16
 
    * - Driver
      - Transport
      - Runtime prerequisites
+     - WMX R2 container
    * - ``ndd_sock_raw.so``
      - Linux ``AF_PACKET`` / ``SOCK_RAW`` socket
      - ``CAP_NET_RAW`` (typically root)
+     - Humble, Jazzy
    * - ``ndd_af_xdp.so``
      - AF_XDP socket / XSK (kernel fast path)
      - ``CAP_NET_RAW`` + ``CAP_NET_ADMIN``/``CAP_BPF`` (root)
+     - Jazzy only
    * - ``ndd_dpdk.so``
      - DPDK poll-mode driver (kernel bypass)
      - Hugepages, NIC bound to ``vfio-pci``/``uio``
+     - Jazzy only
    * - ``rt_*.ko`` (dedicated)
      - Dedicated NIC, real-time kernel driver from wmx-nic-driver (lowest
        latency)
      - Tested Intel/Realtek NIC, PREEMPT_RT kernel, driver built for the
        running kernel
+     - Humble, Jazzy
    * - ``ndd_vnw.so``
      - Virtual network (no hardware)
      - None
-
-.. _nic-driver-ros-distro:
-
-.. important:: **In the container, AF_XDP and DPDK need ROS 2 Jazzy.**
-
-   WMX is installed on the host, but the WMX R2 launch files start the engine
-   **inside** ``wmx_r2_container``. The engine then loads the NIC driver with
-   the libraries of the container, not of the host.
-
-   ``ndd_af_xdp.so`` needs ``libxdp.so.1``, and ``ndd_dpdk.so`` needs DPDK 24
-   (``librte_ethdev.so.24``). Ubuntu 24.04 (Jazzy) has these packages. Ubuntu
-   22.04 (Humble) does not.
-
-   .. list-table::
-      :header-rows: 1
-      :widths: 40 30 30
-
-      * - Driver
-        - Jazzy container
-        - Humble container
-      * - ``ndd_sock_raw.so``
-        - Yes
-        - Yes
-      * - ``ndd_af_xdp.so``
-        - Yes
-        - No
-      * - ``ndd_dpdk.so``
-        - Yes
-        - No
-      * - ``rt_*.ko`` (dedicated)
-        - Yes
-        - Yes
-
-   The Jazzy image already includes the libraries. On Humble, use ``sock_raw``
-   or a dedicated ``rt_*.ko`` driver.
-
-   The install commands in the tabs below are for the **host**, and need Ubuntu
-   24.04. Use them when you start the engine on the host, for example with
-   ``wmx3-start-engine``. For DPDK, the host also needs the ``dpdk`` package
-   for ``dpdk-devbind.py``.
+     - Humble, Jazzy
 
 Set the driver configuration of the real-time network device (``[rtnd0]`` for the first device) in
 ``/opt/wmx3/platform/ethercat/PrtTcpip.ini``.

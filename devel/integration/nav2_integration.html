@@ -211,7 +211,7 @@ const runMermaid = async (rerun) => {
                                     // Apply zoom to the now-rendered diagram, matching
                                     // the decoration visible diagrams receive.
                                     if (true) {
-                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-9c13927b-0f9f-4687-a491-d950264617bf]").select(function() {
+                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-366e2193-32be-461d-a18d-649f438e582c], .mermaid[data-zoom-id=id-80e1fbd8-2773-42cf-bfee-092d676f5185]").select(function() {
                                             return this.querySelector("svg");
                                         }));
                                     }
@@ -235,9 +235,9 @@ const runMermaid = async (rerun) => {
     const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
 
     if (true) {
-        const mermaids_to_add_zoom = 1 === -1 ? mermaids_active.length : 1;
+        const mermaids_to_add_zoom = 2 === -1 ? mermaids_active.length : 2;
         if(mermaids_to_add_zoom > 0) {
-            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-9c13927b-0f9f-4687-a491-d950264617bf]").select(function() {
+            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-366e2193-32be-461d-a18d-649f438e582c], .mermaid[data-zoom-id=id-80e1fbd8-2773-42cf-bfee-092d676f5185]").select(function() {
                 return this.querySelector("svg");
             });
             // Wait until every active (visible) diagram has rendered. Deferred
@@ -413,7 +413,7 @@ window.runMermaid = runMermaid;</script>
     <link rel="author" title="About these documents" href="../about.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Custom Planner Integration" href="custom_planner.html" />
+    <link rel="next" title="WMX3 Robot Option" href="robot_option_integration.html" />
     <link rel="prev" title="Isaac cuMotion Accelerated Planning" href="cumotion_integration.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -659,6 +659,7 @@ window.runMermaid = runMermaid;</script>
 <li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html">MoveIt2 Motion Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="cumotion_integration.html">Isaac cuMotion Accelerated Planning</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Nav2 Navigation (Mobile Base)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html">WMX3 Robot Option</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_planner.html">Custom Planner Integration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_application.html">Building Custom Applications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="intelligence_integration.html">Natural-Language and Vision Control (VLM / LLM)</a></li>
@@ -785,47 +786,338 @@ visuals with the real WMX runtime), and <strong>real</strong> base control.</p>
 </section>
 <section id="architecture">
 <h2>Architecture<a class="headerlink" href="#architecture" title="Link to this heading">#</a></h2>
+<p>Velocity commands go down to the wheels, and wheel odometry comes back up so
+that Nav2 knows where the base is.</p>
 <figure class="align-default" id="id3">
-<pre data-zoom-id="id-9c13927b-0f9f-4687-a491-d950264617bf" class="mermaid">
-        flowchart LR
-    GOAL[&quot;Goal pose&lt;br/&gt;(RViz / action)&quot;]
-    NAV2[&quot;Nav2 servers&lt;br/&gt;planner · controller · BT&quot;]
-    SMOOTH[&quot;velocity_smoother&quot;]
-    WMX[&quot;WMX differential&lt;br/&gt;drive controller&quot;]
-    WHEELS[&quot;Wheel servos&lt;br/&gt;(EtherCAT)&quot;]
-    EKF[&quot;robot_localization&lt;br/&gt;EKF&quot;]
-    AMCL[&quot;AMCL&lt;br/&gt;(map localization)&quot;]
+<pre data-zoom-id="id-366e2193-32be-461d-a18d-649f438e582c" class="mermaid">
+        flowchart TB
+    GOAL[&quot;Goal pose&lt;br/&gt;RViz or action&quot;]
+    LIDAR[&quot;LiDAR scan&quot;]
 
-    GOAL --&gt; NAV2
+    subgraph NAV[&quot;Navigation container&quot;]
+        LOC[&quot;Localization&lt;br/&gt;ekf_filter_node · amcl&quot;]
+        NAV2[&quot;Nav2&lt;br/&gt;planner_server&lt;br/&gt;controller_server&quot;]
+        SMOOTH[&quot;velocity_smoother&quot;]
+    end
+
+    TELEOP[&quot;Keyboard&lt;br/&gt;teleop&quot;]
+
+    subgraph WMXR2[&quot;WMX R2 container&quot;]
+        DDC[&quot;&lt;b&gt;DDC&lt;/b&gt;&lt;br/&gt;differential_drive_controller&quot;]
+        ENGINE[&quot;WMX3 engine&lt;br/&gt;real-time cycle&quot;]
+        JSB[&quot;&lt;b&gt;JSB&lt;/b&gt;&lt;br/&gt;joint_state_broadcaster&quot;]
+    end
+
+    ODOM[&quot;/odom_enc, 100 Hz&lt;br/&gt;to Localization&quot;]
+    STATES[&quot;/joint_states, 100 Hz&lt;br/&gt;to RViz robot model&quot;]
+    DRIVES[&quot;Wheel&lt;br/&gt;servo drives&quot;]
+
+    GOAL ---&gt; NAV2
     NAV2 --&gt;|&quot;/cmd_vel_nav&quot;| SMOOTH
-    SMOOTH --&gt;|&quot;/cmd_vel_safe&quot;| WMX
-    WMX --&gt; WHEELS
-    WHEELS --&gt;|&quot;/odom_enc&quot;| EKF
-    EKF --&gt;|&quot;/odom&quot;| AMCL
-    AMCL --&gt; NAV2
+    SMOOTH --&gt;|&quot;/cmd_vel_safe&quot;| DDC
+    TELEOP --&gt;|&quot;/cmd_vel_safe&quot;| DDC
+    DDC --&gt;|&quot;velocity-&gt;StartVel()&quot;| ENGINE
+
+    LIDAR --&gt; LOC
+    LIDAR --&gt;|&quot;obstacles&quot;| NAV2
+    LOC --&gt;|&quot;position&quot;| NAV2
+    DDC ----&gt;|&quot;wheel odometry&lt;br/&gt;from GetStatus()&quot;| ODOM
+    ENGINE --&gt;|&quot;GetStatus()&quot;| JSB
+    JSB --&gt; STATES
+    ENGINE &lt;---&gt;|&quot;EtherCAT&quot;| DRIVES
+
+    classDef user fill:#f1f5f9,stroke:#475569,color:#0f172a
+    classDef plan fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
+    classDef jog fill:#ffedd5,stroke:#ea580c,stroke-width:2px,color:#7c2d12
+    classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef engine fill:#0f172a,stroke:#334155,stroke-width:2px,color:#ffffff
+
+    class GOAL,LIDAR,TELEOP,DRIVES user
+    class NAV2,SMOOTH,DDC plan
+    class LOC,ODOM,JSB,STATES state
+    class ENGINE engine
+
+    style NAV fill:none,stroke:#94a3b8,stroke-dasharray:5 5
+    style WMXR2 fill:none,stroke:#94a3b8,stroke-dasharray:5 5
+
+    linkStyle 0,1,2,4 stroke:#2563eb,stroke-width:2px
+    linkStyle 3 stroke:#ea580c,stroke-width:2px
+    linkStyle 5,6,7,8,9,10 stroke:#16a34a,stroke-width:2px
     </pre><figcaption>
-<p><span class="caption-text">Nav2 → WMX R2 velocity and odometry loop</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
+<p><span class="caption-text">Nav2 and WMX R2: navigation (blue), manual driving (orange) and feedback (green)</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
-<p>The command path is one-way to the wheels and the odometry path closes the loop
-back to localization:</p>
+<div class="pst-scrollable-table-container"><table class="table" id="id4">
+<caption><span class="caption-text">WMX R2 nodes in this path</span><a class="headerlink" href="#id4" title="Link to this table">#</a></caption>
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 66.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Node</p></th>
+<th class="head"><p>Role</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">differential_drive_controller</span></code> (<strong>DDC</strong>)</p></td>
+<td><p>Turns <code class="docutils literal notranslate"><span class="pre">/cmd_vel_safe</span></code> into left and right wheel speeds, and publishes
+wheel odometry on <code class="docutils literal notranslate"><span class="pre">/odom_enc</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">joint_state_broadcaster</span></code> (<strong>JSB</strong>)</p></td>
+<td><p>Has the wheel servos switched on at startup and publishes
+<code class="docutils literal notranslate"><span class="pre">/joint_states</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>How one goal runs:</p>
 <ol class="arabic simple">
-<li><p>Nav2’s <code class="docutils literal notranslate"><span class="pre">controller_server</span></code> produces velocity commands on <code class="docutils literal notranslate"><span class="pre">/cmd_vel_nav</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">velocity_smoother</span></code> limits and republishes them on the single base input
-topic <code class="docutils literal notranslate"><span class="pre">/cmd_vel_safe</span></code> (manual teleop publishes here directly — see
-<a class="reference internal" href="../examples/manual_driving.html"><span class="doc">Manual Driving</span></a>).</p></li>
-<li><p>The WMX differential-drive controller converts the <code class="docutils literal notranslate"><span class="pre">Twist</span></code> into
-left/right wheel velocities (from <code class="docutils literal notranslate"><span class="pre">wheel_radius</span></code> and <code class="docutils literal notranslate"><span class="pre">wheel_to_wheel</span></code>)
-and commands the wheel axes with <code class="docutils literal notranslate"><span class="pre">CoreMotion::StartVel()</span></code> on a fixed cycle.</p></li>
-<li><p>Wheel encoder feedback is dead-reckoned into <code class="docutils literal notranslate"><span class="pre">/odom_enc</span></code>, fused by the
-<code class="docutils literal notranslate"><span class="pre">robot_localization</span></code> EKF into <code class="docutils literal notranslate"><span class="pre">/odom</span></code>, and used by <code class="docutils literal notranslate"><span class="pre">AMCL</span></code> to localize
-against the map — which is what Nav2 plans on.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">planner_server</span></code> plans a path on the map, and <code class="docutils literal notranslate"><span class="pre">controller_server</span></code> follows
+it with velocity commands on <code class="docutils literal notranslate"><span class="pre">/cmd_vel_nav</span></code>. Recovery moves from
+<code class="docutils literal notranslate"><span class="pre">behavior_server</span></code> use the same topic.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">velocity_smoother</span></code> limits the commands and sends them to
+<code class="docutils literal notranslate"><span class="pre">/cmd_vel_safe</span></code>. Keyboard teleop publishes to this topic directly, so do
+not drive by hand while Nav2 is running a goal. See
+<a class="reference internal" href="../examples/manual_driving.html"><span class="doc">Manual Driving</span></a>.</p></li>
+<li><p>DDC converts the <code class="docutils literal notranslate"><span class="pre">TwistStamped</span></code> into wheel speeds (from <code class="docutils literal notranslate"><span class="pre">wheel_radius</span></code>
+and <code class="docutils literal notranslate"><span class="pre">wheel_to_wheel</span></code>) and sends them to the engine with <code class="docutils literal notranslate"><span class="pre">StartVel()</span></code>.</p></li>
+<li><p>DDC reads the wheel speeds with <code class="docutils literal notranslate"><span class="pre">GetStatus()</span></code> and publishes <code class="docutils literal notranslate"><span class="pre">/odom_enc</span></code>. The EKF turns it
+into <code class="docutils literal notranslate"><span class="pre">/odom</span></code> and the <code class="docutils literal notranslate"><span class="pre">odom</span></code> → <code class="docutils literal notranslate"><span class="pre">base_link</span></code> transform. It also uses
+<code class="docutils literal notranslate"><span class="pre">/imu</span></code> when an IMU driver publishes it; the launch files do not start one
+on a real base.</p></li>
+<li><p>AMCL combines the odometry with the LiDAR scan
+(<code class="docutils literal notranslate"><span class="pre">/lidar_front_left_scan</span></code>) to find the base on the map. Nav2 uses the same
+scan to avoid obstacles.</p></li>
 </ol>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The diagram shows HIL and real mode with the native controller. With
+<code class="docutils literal notranslate"><span class="pre">ros2_control</span></code>, <code class="docutils literal notranslate"><span class="pre">diff_drive_controller</span></code> takes the place of DDC. In
+simulation, <code class="docutils literal notranslate"><span class="pre">sim_bridge</span></code> takes the place of WMX R2.</p>
+</div>
 </section>
-<section id="execution-modes">
-<h2>Execution modes<a class="headerlink" href="#execution-modes" title="Link to this heading">#</a></h2>
-<p>The WMX side drives the base in either of two ways. Both consume <code class="docutils literal notranslate"><span class="pre">/cmd_vel_safe</span></code>
-and publish the same encoder odometry, so the Nav2 side is identical either way.</p>
+<section id="wmx3-api-calls">
+<h2>WMX3 API calls<a class="headerlink" href="#wmx3-api-calls" title="Link to this heading">#</a></h2>
+<p>This is what happens inside the WMX R2 container. All motion goes through the
+<code class="docutils literal notranslate"><span class="pre">CoreMotion</span></code> class of the WMX3 C++ API.</p>
+<figure class="align-default" id="id5">
+<pre data-zoom-id="id-80e1fbd8-2773-42cf-bfee-092d676f5185" class="mermaid">
+        flowchart TB
+    subgraph START[&quot;1. Startup, once&quot;]
+        ENG[&quot;wmx_engine_node&lt;br/&gt;CreateDevice()&lt;br/&gt;ImportAndSetAll()&lt;br/&gt;StartCommunication()&quot;]
+        SERVO[&quot;wmx_core_motion_node&lt;br/&gt;ClearAmpAlarm()&lt;br/&gt;SetServoOn()&quot;]
+    end
+
+    CMD[&quot;/cmd_vel_safe&lt;br/&gt;TwistStamped&quot;]
+
+    subgraph DRIVE[&quot;2. DDC control step, 100 Hz&quot;]
+        CHECK[&quot;GetStatus()&lt;br/&gt;engineState&lt;br/&gt;servoOn · ampAlarm&quot;]
+        IK[&quot;Body speed to&lt;br/&gt;left and right wheel speed&quot;]
+        VEL[&quot;velocity-&gt;StartVel()&lt;br/&gt;one call per wheel&quot;]
+        ZERO[&quot;velocity-&gt;StartVel()&lt;br/&gt;speed 0&quot;]
+    end
+
+    ENGINE[&quot;WMX3 engine&lt;br/&gt;and wheel drives&quot;]
+
+    subgraph FEED[&quot;3. Feedback, 100 Hz&quot;]
+        FB[&quot;DDC: GetStatus()&lt;br/&gt;actualVelocity&quot;]
+        JS[&quot;JSB: GetStatus()&lt;br/&gt;actualPos · actualVelocity&quot;]
+    end
+
+    ODOM[&quot;/odom_enc&lt;br/&gt;/omega_enc&quot;]
+    STATES[&quot;/joint_states&quot;]
+
+    ENG --&gt; SERVO
+    SERVO --&gt; CHECK
+    CMD --&gt; CHECK
+    CHECK --&gt;|&quot;ready&quot;| IK
+    IK --&gt; VEL
+    CHECK --&gt;|&quot;fault&quot;| ZERO
+    VEL --&gt; ENGINE
+    ZERO --&gt; ENGINE
+    ENGINE --&gt; FB
+    ENGINE --&gt; JS
+    FB --&gt; ODOM
+    JS --&gt; STATES
+
+    classDef user fill:#f1f5f9,stroke:#475569,color:#0f172a
+    classDef plan fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
+    classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef stop fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
+    classDef engine fill:#0f172a,stroke:#334155,stroke-width:2px,color:#ffffff
+
+    class ENG,SERVO,CMD user
+    class CHECK,IK,VEL plan
+    class ZERO stop
+    class FB,JS,ODOM,STATES state
+    class ENGINE engine
+
+    style START fill:none,stroke:#94a3b8,stroke-dasharray:5 5
+    style DRIVE fill:none,stroke:#94a3b8,stroke-dasharray:5 5
+    style FEED fill:none,stroke:#94a3b8,stroke-dasharray:5 5
+
+    linkStyle 2,3,4,6 stroke:#2563eb,stroke-width:2px
+    linkStyle 5,7 stroke:#dc2626,stroke-width:2px
+    linkStyle 8,9,10,11 stroke:#16a34a,stroke-width:2px
+    </pre><figcaption>
+<p><span class="caption-text">Inside WMX R2: WMX3 API calls for startup (grey), driving (blue), fault stop (red) and feedback (green)</span><a class="headerlink" href="#id5" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<div class="pst-scrollable-table-container"><table class="table" id="id6">
+<caption><span class="caption-text">WMX3 API calls with the native controller</span><a class="headerlink" href="#id6" title="Link to this table">#</a></caption>
+<colgroup>
+<col style="width: 27.0%" />
+<col style="width: 35.0%" />
+<col style="width: 38.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Node</p></th>
+<th class="head"><p>WMX3 API call</p></th>
+<th class="head"><p>Purpose</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">wmx_engine_node</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WMX3Api::CreateDevice()</span></code></p></td>
+<td><p>Start the engine</p></td>
+</tr>
+<tr class="row-odd"><td></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CoreMotion::config-&gt;ImportAndSetAll()</span></code></p></td>
+<td><p>Load <code class="docutils literal notranslate"><span class="pre">wmx_param_file</span></code>: gear ratio, direction and units of each wheel</p></td>
+</tr>
+<tr class="row-even"><td></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WMX3Api::StartCommunication()</span></code></p></td>
+<td><p>Start EtherCAT communication</p></td>
+</tr>
+<tr class="row-odd"><td><p>DDC, JSB and <code class="docutils literal notranslate"><span class="pre">wmx_core_motion_node</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WMX3Api::CreateDevice()</span></code></p></td>
+<td><p>Attach each node to the running engine</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">wmx_core_motion_node</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CoreMotion::axisControl-&gt;ClearAmpAlarm()</span></code></p></td>
+<td><p>Clear drive alarms. JSB asks for this through
+<code class="docutils literal notranslate"><span class="pre">/wmx/axes/clear_amp_alarm</span></code></p></td>
+</tr>
+<tr class="row-odd"><td></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CoreMotion::axisControl-&gt;SetServoOn()</span></code></p></td>
+<td><p>Switch the wheel servos on. JSB asks for this through
+<code class="docutils literal notranslate"><span class="pre">/wmx/axes/set_servo_on</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>DDC</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CoreMotion::GetStatus()</span></code></p></td>
+<td><p>Check <code class="docutils literal notranslate"><span class="pre">engineState</span></code>, <code class="docutils literal notranslate"><span class="pre">servoOn</span></code> and <code class="docutils literal notranslate"><span class="pre">ampAlarm</span></code> before each command,
+and read <code class="docutils literal notranslate"><span class="pre">actualVelocity</span></code> for the odometry</p></td>
+</tr>
+<tr class="row-odd"><td></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CoreMotion::velocity-&gt;StartVel()</span></code></p></td>
+<td><p>Set the speed of one wheel</p></td>
+</tr>
+<tr class="row-even"><td><p>JSB</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CoreMotion::GetStatus()</span></code></p></td>
+<td><p>Read <code class="docutils literal notranslate"><span class="pre">actualPos</span></code> and <code class="docutils literal notranslate"><span class="pre">actualVelocity</span></code> for <code class="docutils literal notranslate"><span class="pre">/joint_states</span></code></p></td>
+</tr>
+<tr class="row-odd"><td></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CoreMotion::axisControl-&gt;SetServoOn()</span></code></p></td>
+<td><p>Switch the servos off when JSB is deactivated</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>How DDC fills in</strong> <code class="docutils literal notranslate"><span class="pre">StartVel()</span></code>. It sends one <code class="docutils literal notranslate"><span class="pre">Velocity::VelCommand</span></code> for
+each wheel:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 60.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Value</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">axis</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">left_axis</span></code> or <code class="docutils literal notranslate"><span class="pre">right_axis</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">profile.type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ProfileType::T::TimeAccTrapezoidal</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">profile.velocity</span></code></p></td>
+<td><p>Wheel speed, converted from rad/s to the axis unit
+(<code class="docutils literal notranslate"><span class="pre">wheel_velocity_unit</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">profile.accTimeMilliseconds</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">acc_time</span></code> × 1000 (default 1000 ms)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">profile.decTimeMilliseconds</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dec_time</span></code> × 1000 (default 1000 ms)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The wheel speeds come from the body speed, where <em>v</em> is <code class="docutils literal notranslate"><span class="pre">linear.x</span></code>, <em>ω</em> is
+<code class="docutils literal notranslate"><span class="pre">angular.z</span></code>, <em>r</em> is <code class="docutils literal notranslate"><span class="pre">wheel_radius</span></code> and <em>L</em> is <code class="docutils literal notranslate"><span class="pre">wheel_to_wheel</span></code>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>left  = (2v - ωL) / 2r
+right = (2v + ωL) / 2r
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>DDC calls <code class="docutils literal notranslate"><span class="pre">StartVel()</span></code> only when a wheel speed changes. The engine keeps the
+last speed until then.</p></li>
+<li><p>If no command arrives for <code class="docutils literal notranslate"><span class="pre">cmd_vel_timeout</span></code>, DDC sends speed 0.</p></li>
+<li><p>If the engine is not communicating, or a wheel has an alarm or its servo is
+off, DDC sends speed 0 and waits until the fault is gone.</p></li>
+</ul>
+<p>For the full description of each function, see
+<a class="reference internal" href="../api_reference/wmx3_api.html"><span class="doc">The WMX3 API Underneath WMX R2</span></a>.</p>
+</section>
+<section id="wmx-r2-backends">
+<h2>WMX R2 backends<a class="headerlink" href="#wmx-r2-backends" title="Link to this heading">#</a></h2>
+<p>The WMX side drives the base in either of two ways. Both use the same topics, so
+the Nav2 side is identical either way.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 26.0%" />
+<col style="width: 37.0%" />
+<col style="width: 37.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"></th>
+<th class="head"><p>Native controller</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">ros2_control</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Velocity command</p></td>
+<td><p>DDC calls <code class="docutils literal notranslate"><span class="pre">velocity-&gt;StartVel()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WmxSystemHardware::write()</span></code> calls <code class="docutils literal notranslate"><span class="pre">velocity-&gt;StartVel()</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Speed ramp</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">acc_time</span></code>, <code class="docutils literal notranslate"><span class="pre">dec_time</span></code>: <strong>1 s</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">acc_time_ms</span></code>, <code class="docutils literal notranslate"><span class="pre">dec_time_ms</span></code> in the URDF: <strong>1 ms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p>Feedback</p></td>
+<td><p>DDC calls <code class="docutils literal notranslate"><span class="pre">GetStatus()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WmxSystemHardware::read()</span></code> calls <code class="docutils literal notranslate"><span class="pre">GetStatus()</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Odometry from</p></td>
+<td><p>Wheel speed (<code class="docutils literal notranslate"><span class="pre">actualVelocity</span></code>)</p></td>
+<td><p>Wheel position (<code class="docutils literal notranslate"><span class="pre">actualPos</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p>Servo on</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">wmx_core_motion_node</span></code>, asked by JSB</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WmxSystemHardware</span></code> calls <code class="docutils literal notranslate"><span class="pre">ClearAmpAlarm()</span></code> and <code class="docutils literal notranslate"><span class="pre">SetServoOn()</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code>, the wheels change speed almost at once. In normal
+driving <code class="docutils literal notranslate"><span class="pre">velocity_smoother</span></code> keeps the commands smooth, but keyboard teleop
+and the command timeout skip it, so the base can jerk or stop hard. Test with
+the wheels off the ground first.</p>
+</div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>WMX R2 runs in its own container and is launched with <code class="docutils literal notranslate"><span class="pre">wros</span></code>; the Nav2
@@ -858,7 +1150,7 @@ ros2_control</label><div class="sd-tab-content docutils">
 <code class="docutils literal notranslate"><span class="pre">diff_drive_controller/DiffDriveController</span></code> on top of the
 <code class="docutils literal notranslate"><span class="pre">WmxSystemHardware</span></code> <code class="docutils literal notranslate"><span class="pre">SystemInterface</span></code> plugin. The controller is
 configured as a pure passthrough (velocity/acceleration/jerk limiters
-off) so the WMX profile still owns the timing.</p>
+off).</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>wmx_r2_control<span class="w"> </span>wmx_r2_control_differential.launch.py<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>use_sim_time:<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s1">'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/diffbot_differential_config.yaml'</span><span class="w"> </span><span class="se">\</span>
@@ -891,7 +1183,13 @@ of <code class="docutils literal notranslate"><span class="pre">mros</span></cod
 plugin names differ per distro)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NAVIGATION_MODEL</span></code></p></td>
-<td><p>Base model, e.g. <code class="docutils literal notranslate"><span class="pre">diffbot</span></code> (selects the URDF, EKF, and Nav2 config)</p></td>
+<td><p>Base model, <code class="docutils literal notranslate"><span class="pre">diffbot</span></code> (selects the URDF, EKF, and Nav2 config)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MOVENSYS_ROS_VERSION</span></code></p></td>
+<td><p>Container image: <code class="docutils literal notranslate"><span class="pre">general</span></code>, <code class="docutils literal notranslate"><span class="pre">isaac-ros_4.1</span></code> or <code class="docutils literal notranslate"><span class="pre">isaac-ros_3.2</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CPU_ARCH</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">x86-64</span></code> or <code class="docutils literal notranslate"><span class="pre">arm64</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -902,8 +1200,8 @@ repository for the full host setup and container build, and
 </section>
 <section id="running-nav2">
 <h2>Running Nav2<a class="headerlink" href="#running-nav2" title="Link to this heading">#</a></h2>
-<p>Bring up the WMX base (one of the execution modes above), then start Nav2. For a
-real base:</p>
+<p><strong>Real base:</strong> bring up the WMX base (one of the backends above), then start
+Nav2:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># 1. WMX base, from the WMX R2 container</span>
 wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>wmx_r2_package<span class="w"> </span>wmx_r2_differential.launch.py<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>use_sim_time:<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
@@ -915,32 +1213,67 @@ wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> <
 nros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_navigation_nav2_config<span class="w"> </span>navigation.launch.py
 </pre></div>
 </div>
-<p>For simulation or hardware-in-the-loop, start the simulator bridge first and
-pass <code class="docutils literal notranslate"><span class="pre">use_sim_time:=true</span></code> to each command:</p>
+<p><strong>Hardware-in-the-loop (HIL):</strong> open the HIL scene, then run the same two
+commands with <code class="docutils literal notranslate"><span class="pre">use_sim_time:=true</span></code> on both. Set WMX3 to the simulation
+platform first (<a class="reference internal" href="../getting_started/install_wmx_runtime.html"><span class="doc">Install WMX Runtime</span></a>). Do not start
+<code class="docutils literal notranslate"><span class="pre">sim_bridge</span></code>.</p>
+<p><strong>Simulation:</strong> WMX R2 is not used. The simulator bridge takes its place:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>nros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_navigation_nav2_config<span class="w"> </span>sim_bridge.launch.py<span class="w"> </span>use_sim_time:<span class="o">=</span><span class="nb">true</span>
-wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>wmx_r2_package<span class="w"> </span>wmx_r2_differential.launch.py<span class="w"> </span>use_sim_time:<span class="o">=</span><span class="nb">true</span><span class="w"> </span>...
 nros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_navigation_nav2_config<span class="w"> </span>navigation.launch.py<span class="w"> </span>use_sim_time:<span class="o">=</span><span class="nb">true</span>
 </pre></div>
 </div>
-<p>Add <code class="docutils literal notranslate"><span class="pre">rsp:=false</span></code> to the Nav2 launch when the robot description is already
-published by Gazebo or by <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code>, and <code class="docutils literal notranslate"><span class="pre">use_cuvslam:=true</span></code> to use
-cuVSLAM. To drive manually rather than plan, use <code class="docutils literal notranslate"><span class="pre">base.launch.py</span></code> (EKF and
-robot_state_publisher only) with <code class="docutils literal notranslate"><span class="pre">teleop_twist_keyboard</span></code> remapped onto
-<code class="docutils literal notranslate"><span class="pre">/cmd_vel_safe</span></code>.</p>
+<p>Then set the start pose with <strong>2D Pose Estimate</strong> in RViz and send a goal:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>nros<span class="w"> </span>ros2<span class="w"> </span>action<span class="w"> </span>send_goal<span class="w"> </span>/navigate_to_pose<span class="w"> </span>nav2_msgs/action/NavigateToPose<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">"{pose: {header: {frame_id: map}, pose: {position: {x: 8.0, y: 0.0, z: 0.0}, \</span>
+<span class="s2">  orientation: {x: 0.0, y: 0.0, z: 0.0, w: 1.0}}}}"</span>
+</pre></div>
+</div>
+<p>Launch arguments of <code class="docutils literal notranslate"><span class="pre">navigation.launch.py</span></code>, <code class="docutils literal notranslate"><span class="pre">mapping.launch.py</span></code> and
+<code class="docutils literal notranslate"><span class="pre">base.launch.py</span></code>:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 28.0%" />
+<col style="width: 14.0%" />
+<col style="width: 58.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Argument</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Purpose</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">use_sim_time</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code> in simulation and HIL. When <code class="docutils literal notranslate"><span class="pre">false</span></code>, the launch also starts
+the sensor drivers of the real base.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">rsp</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p>Set <code class="docutils literal notranslate"><span class="pre">false</span></code> when Gazebo or the <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code> launch already
+publishes <code class="docutils literal notranslate"><span class="pre">/robot_description</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">use_cuvslam</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>Fuse Isaac ROS Visual SLAM (cuVSLAM) into the EKF next to the wheel
+odometry. Needs an <code class="docutils literal notranslate"><span class="pre">isaac-ros_*</span></code> image.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>To drive by hand instead of planning, launch <code class="docutils literal notranslate"><span class="pre">base.launch.py</span></code> (EKF, robot
+description and RViz) and run <code class="docutils literal notranslate"><span class="pre">teleop_twist_keyboard</span></code> with <code class="docutils literal notranslate"><span class="pre">stamped:=true</span></code>
+and <code class="docutils literal notranslate"><span class="pre">cmd_vel</span></code> remapped to <code class="docutils literal notranslate"><span class="pre">/cmd_vel_safe</span></code>. The controller accepts only
+<code class="docutils literal notranslate"><span class="pre">TwistStamped</span></code>. See <a class="reference internal" href="../examples/manual_driving.html"><span class="doc">Manual Driving</span></a>.</p>
 <p>To build a map instead of navigating a known one, launch <code class="docutils literal notranslate"><span class="pre">mapping.launch.py</span></code>
 (SLAM Toolbox) in place of <code class="docutils literal notranslate"><span class="pre">navigation.launch.py</span></code> and drive the base manually.
 The end-to-end walkthroughs — manual driving, SLAM mapping, and autonomous
 navigation — are in <a class="reference internal" href="../examples/movensys_navigation.html"><span class="doc">movensys-navigation</span></a>.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>Pass <code class="docutils literal notranslate"><span class="pre">rsp:=false</span></code> when a backend already publishes <code class="docutils literal notranslate"><span class="pre">/robot_description</span></code>
-(the Gazebo sim, or the <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code> launch), so it is not published
-twice.</p>
-</div>
 </section>
 <section id="key-interfaces">
 <h2>Key Interfaces<a class="headerlink" href="#key-interfaces" title="Link to this heading">#</a></h2>
-<p>Provided by the WMX <code class="docutils literal notranslate"><span class="pre">differential_drive_controller</span></code> (<code class="docutils literal notranslate"><span class="pre">diffbot</span></code> defaults:
+<p>The topics between Nav2 and WMX R2. The values are the native
+<code class="docutils literal notranslate"><span class="pre">differential_drive_controller</span></code> settings (<code class="docutils literal notranslate"><span class="pre">diffbot</span></code> defaults:
 <code class="docutils literal notranslate"><span class="pre">wheel_radius</span></code> 0.095 m, <code class="docutils literal notranslate"><span class="pre">wheel_to_wheel</span></code> 0.55 m, control <code class="docutils literal notranslate"><span class="pre">rate</span></code> 100 Hz).</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
@@ -961,7 +1294,8 @@ twice.</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/joint_states</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">sensor_msgs/JointState</span></code></p></td>
-<td><p>Left/right wheel positions and velocities</p></td>
+<td><p>Left/right wheel positions and velocities, from
+<code class="docutils literal notranslate"><span class="pre">joint_state_broadcaster</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/odom_enc</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">nav_msgs/Odometry</span></code></p></td>
@@ -969,13 +1303,15 @@ twice.</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/odom</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">nav_msgs/Odometry</span></code></p></td>
-<td><p>EKF-fused odometry that Nav2 and AMCL consume</p></td>
+<td><p>EKF-fused odometry that Nav2 consumes</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>A stale-command timeout (<code class="docutils literal notranslate"><span class="pre">cmd_vel_timeout</span></code>, default 0.25 s) zeroes the
-wheels if no velocity command arrives, so a stalled planner stops the base.</p>
+wheels if no velocity command arrives, so a stalled planner stops the base. The
+base slows down over <code class="docutils literal notranslate"><span class="pre">dec_time</span></code> (default 1.0 s) with the native controller,
+and over 1 ms with <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>This is a functional software timer, not a safety function. It runs in a
@@ -1016,11 +1352,11 @@ repository for the full base configuration and Nav2 tuning</p></li>
       </div>
     </a>
     <a class="right-next"
-       href="custom_planner.html"
+       href="robot_option_integration.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Custom Planner Integration</p>
+        <p class="prev-next-title">WMX3 Robot Option</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

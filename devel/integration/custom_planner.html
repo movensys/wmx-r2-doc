@@ -55,7 +55,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Building Custom Applications" href="custom_application.html" />
-    <link rel="prev" title="Nav2 Navigation (Mobile Base)" href="nav2_integration.html" />
+    <link rel="prev" title="WMX3 Robot Option" href="robot_option_integration.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
@@ -300,6 +300,7 @@
 <li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html">MoveIt2 Motion Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="cumotion_integration.html">Isaac cuMotion Accelerated Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html">Nav2 Navigation (Mobile Base)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html">WMX3 Robot Option</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Custom Planner Integration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_application.html">Building Custom Applications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="intelligence_integration.html">Natural-Language and Vision Control (VLM / LLM)</a></li>
@@ -414,7 +415,8 @@ document.addEventListener("DOMContentLoaded", function() {
 <p>The WMX R2 application supports any motion planner that can send
 trajectories via the standard <code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code> action interface.
 This allows integration of custom planners without modifying the WMX R2
-nodes.</p>
+nodes. A planner that computes its motion live can stream joint targets
+instead; see <a class="reference internal" href="#streaming-joint-targets">Streaming Joint Targets</a>.</p>
 <p>The architecture is:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>┌──────────────────────────┐
 │   Your Custom Planner    │
@@ -432,7 +434,7 @@ nodes.</p>
 │  - Validates trajectory (max 1000 points)                │
 │  - Converts to WMX3 CSplinePos command                   │
 │  - Executes via AdvancedMotion API                       │
-│  - Blocks until complete, returns error_code             │
+│  - Reports error_code when all axes are in position      │
 └──────────────────────────────────────────────────────────┘
             │
             ▼
@@ -452,19 +454,29 @@ at 100 Hz</p></li>
 at <code class="docutils literal notranslate"><span class="pre">/movensys_manipulator_arm_controller/follow_joint_trajectory</span></code>
 (<code class="docutils literal notranslate"><span class="pre">control_msgs/action/FollowJointTrajectory</span></code>)</p></li>
 </ol>
-<p>No other setup is required. The manipulator launch already starts the
-trajectory server, encoder publisher, and general control node.</p>
+<p>No other setup is required. <code class="docutils literal notranslate"><span class="pre">wmx_r2_manipulator.launch.py</span></code> already starts the
+trajectory controller, the joint state broadcaster and the general nodes.</p>
+<p>The same action server runs when you launch an arm through <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code>, so
+this page applies to both launches.</p>
 </section>
 <section id="interface-requirements">
 <h2>Interface Requirements<a class="headerlink" href="#interface-requirements" title="Link to this heading">#</a></h2>
 <p>The trajectory goal must contain:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">trajectory.joint_names</span></code>: must match the robot configuration
-(<code class="docutils literal notranslate"><span class="pre">[&quot;joint1&quot;,</span> <span class="pre">&quot;joint2&quot;,</span> <span class="pre">&quot;joint3&quot;,</span> <span class="pre">&quot;joint4&quot;,</span> <span class="pre">&quot;joint5&quot;,</span> <span class="pre">&quot;joint6&quot;]</span></code>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">trajectory.joint_names</span></code>: every joint in the robot configuration, once each
+(<code class="docutils literal notranslate"><span class="pre">[&quot;joint1&quot;,</span> <span class="pre">&quot;joint2&quot;,</span> <span class="pre">&quot;joint3&quot;,</span> <span class="pre">&quot;joint4&quot;,</span> <span class="pre">&quot;joint5&quot;,</span> <span class="pre">&quot;joint6&quot;]</span></code>). The order
+is free: positions are matched to axes by name.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">trajectory.points[].positions</span></code>: target positions in radians for each
 waypoint (6 values per point)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">trajectory.points[].time_from_start</span></code>: timestamp for each waypoint</p></li>
 </ul>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>The first point must be the arm’s <strong>current</strong> position. The controller does
+not check it, and it does not check speed or acceleration either. A first
+point far from the real position, or times that are too short, can make the
+arm move very fast.</p>
+</div>
 </section>
 <section id="constraints-and-limitations">
 <h2>Constraints and Limitations<a class="headerlink" href="#constraints-and-limitations" title="Link to this heading">#</a></h2>
@@ -482,40 +494,51 @@ source code:</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Max waypoints</p></td>
-<td><p><strong>1000</strong> per trajectory (<code class="docutils literal notranslate"><span class="pre">MAX_TRAJ_POINTS</span></code> in source). Goals with
-more points are aborted immediately.</p></td>
+<td><p><strong>1000</strong> per trajectory (<code class="docutils literal notranslate"><span class="pre">kMaxTrajectoryPoints</span></code> in source). Goals
+with more points, or with none, are aborted with <code class="docutils literal notranslate"><span class="pre">INVALID_GOAL</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Min time interval</p></td>
+<tr class="row-odd"><td><p>Joint names</p></td>
+<td><p>An unknown, repeated or missing joint aborts the goal with
+<code class="docutils literal notranslate"><span class="pre">INVALID_GOAL</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>Min time interval</p></td>
 <td><p><strong>1 ms</strong> between the last two consecutive waypoints. If the final
 point is within 1 ms of the previous point, it is dropped.</p></td>
 </tr>
-<tr class="row-even"><td><p>First point timing</p></td>
+<tr class="row-odd"><td><p>First point timing</p></td>
 <td><p>The first point’s <code class="docutils literal notranslate"><span class="pre">time_from_start</span></code> is forced to <strong>zero</strong> by the
 server, regardless of the value you set.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Used fields</p></td>
+<tr class="row-even"><td><p>Used fields</p></td>
 <td><p>Only <code class="docutils literal notranslate"><span class="pre">positions</span></code> and <code class="docutils literal notranslate"><span class="pre">time_from_start</span></code> are passed to the WMX
 engine. The <code class="docutils literal notranslate"><span class="pre">velocities</span></code>, <code class="docutils literal notranslate"><span class="pre">accelerations</span></code>, and <code class="docutils literal notranslate"><span class="pre">effort</span></code> fields
 are logged but not used for motion – the cubic spline interpolation
 is computed internally by WMX.</p></td>
 </tr>
-<tr class="row-even"><td><p>Goal acceptance</p></td>
-<td><p>All goals are accepted unconditionally (<code class="docutils literal notranslate"><span class="pre">ACCEPT_AND_EXECUTE</span></code>).
-No kinematic or collision validation is performed by the server.</p></td>
+<tr class="row-odd"><td><p>Goal acceptance</p></td>
+<td><p>A goal is <strong>rejected</strong> if the controller is not <code class="docutils literal notranslate"><span class="pre">active</span></code>, or if
+another goal is still running after a 200 ms wait. Goals are not queued
+and do not replace a running goal.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Cancellation</p></td>
-<td><p>Supported. The execution loop checks <code class="docutils literal notranslate"><span class="pre">is_canceling()</span></code> each cycle and,
-on cancel, stops the motion (<code class="docutils literal notranslate"><span class="pre">CoreMotion::Stop()</span></code> then <code class="docutils literal notranslate"><span class="pre">Wait()</span></code>)
-and marks the goal canceled.</p></td>
+<tr class="row-even"><td><p>Free axes</p></td>
+<td><p>An accepted goal waits up to <strong>1 s</strong> until MoveIt Servo streaming has
+stopped and every axis is idle. Otherwise it is aborted with
+<code class="docutils literal notranslate"><span class="pre">INVALID_GOAL</span></code> and nothing moves.</p></td>
 </tr>
-<tr class="row-even"><td><p>Feedback</p></td>
-<td><p>No intermediate feedback is published. The server polls each axis’s
-<code class="docutils literal notranslate"><span class="pre">inPos</span></code> status every 10 ms until the trajectory completes or an
-error occurs.</p></td>
+<tr class="row-odd"><td><p>Safety checks</p></td>
+<td><p>No kinematic, collision, speed or acceleration check is made. Your
+planner must do this.</p></td>
 </tr>
-<tr class="row-odd"><td><p>Concurrency</p></td>
-<td><p>The execute callback runs in a detached thread, but only one
-trajectory can be executed at a time on the same set of axes.</p></td>
+<tr class="row-even"><td><p>Cancellation</p></td>
+<td><p>Supported. The controller stops the axes and marks the goal canceled.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Feedback</p></td>
+<td><p>No intermediate feedback is published. The controller checks each axis’s
+<code class="docutils literal notranslate"><span class="pre">inPos</span></code> status every 10 ms until all axes are in position.</p></td>
+</tr>
+<tr class="row-even"><td><p>Errors</p></td>
+<td><p>The reason is in <code class="docutils literal notranslate"><span class="pre">error_string</span></code>. <code class="docutils literal notranslate"><span class="pre">error_code</span></code> is <code class="docutils literal notranslate"><span class="pre">INVALID_GOAL</span></code>
+for a refused goal, or the WMX error code if the engine reports one.</p></td>
 </tr>
 </tbody>
 </table>
@@ -531,7 +554,6 @@ result.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="ch">#!/usr/bin/env python3</span>
 <span class="sd">"""Custom planner example: generate and execute a multi-point trajectory."""</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">rclpy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rclpy.action</span><span class="w"> </span><span class="kn">import</span> <span class="n">ActionClient</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rclpy.node</span><span class="w"> </span><span class="kn">import</span> <span class="n">Node</span>
@@ -561,9 +583,11 @@ result.</p>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_joint_cb</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">):</span>
-        <span class="c1"># Extract only the 6 arm joints (ignore gripper at indices 6, 7)</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">position</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">6</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_current_positions</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">position</span><span class="p">[:</span><span class="mi">6</span><span class="p">])</span>
+        <span class="c1"># Pick the arm joints by name. Some robots also publish gripper</span>
+        <span class="c1"># joints on this topic.</span>
+        <span class="n">by_name</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">position</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="n">name</span> <span class="ow">in</span> <span class="n">by_name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">JOINT_NAMES</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_current_positions</span> <span class="o">=</span> <span class="p">[</span><span class="n">by_name</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">JOINT_NAMES</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">wait_for_joint_state</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">timeout_sec</span><span class="o">=</span><span class="mf">5.0</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Wait until we receive at least one joint state message."""</span>
@@ -640,7 +664,8 @@ result.</p>
             <span class="k">return</span> <span class="kc">True</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s1">'Trajectory failed: error_code=</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error_code</span><span class="si">}</span><span class="s1">'</span>
+                <span class="sa">f</span><span class="s1">'Trajectory failed: error_code=</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error_code</span><span class="si">}</span><span class="s1"> '</span>
+                <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error_string</span><span class="si">}</span><span class="s1">'</span>
             <span class="p">)</span>
             <span class="k">return</span> <span class="kc">False</span>
 
@@ -678,6 +703,50 @@ result.</p>
 ensure the robot workspace is clear before running.</p>
 </div>
 </section>
+<section id="streaming-joint-targets">
+<h2>Streaming Joint Targets<a class="headerlink" href="#streaming-joint-targets" title="Link to this heading">#</a></h2>
+<p>A planner that reacts live, such as a visual servoing loop or a learned policy,
+cannot send a finished trajectory. Stream to <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code>
+instead. This is the same input that MoveIt Servo uses.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 25.0%" />
+<col style="width: 75.0%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>Topic</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/movensys_manipulator_arm_controller/joint_trajectory</span></code>
+(<code class="docutils literal notranslate"><span class="pre">joint_position_topic</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Type</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">trajectory_msgs/msg/JointTrajectory</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Rate</strong></p></td>
+<td><p>One message every <code class="docutils literal notranslate"><span class="pre">publish_period</span></code> (default 0.025 s, 40 Hz)</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Content</strong></p></td>
+<td><p>All joint names and one point with <code class="docutils literal notranslate"><span class="pre">positions</span></code> in radians. Fill in
+<code class="docutils literal notranslate"><span class="pre">velocities</span></code> too: without them the controller uses zero, so the arm
+slows down at every point.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p>Only the <strong>last</strong> point of each message is used, and its time stamp is
+ignored.</p></li>
+<li><p>Speed and acceleration are limited per joint by <code class="docutils literal notranslate"><span class="pre">max_velocity</span></code> and
+<code class="docutils literal notranslate"><span class="pre">max_acceleration</span></code> in the robot’s YAML file.</p></li>
+<li><p>If no message arrives for <code class="docutils literal notranslate"><span class="pre">stream_timeout</span></code> (default 0.1 s), the arm slows
+down and stops.</p></li>
+<li><p>While a <code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code> goal runs, streamed messages are ignored. A
+new goal stops a running stream at once.</p></li>
+<li><p>Use one source at a time. Do not stream while MoveIt Servo is sending
+commands.</p></li>
+</ul>
+<p>Start the stream from the current joint position and move away from it in small
+steps. Neither input checks for collisions.</p>
+</section>
 <section id="standalone-axis-control">
 <h2>Standalone Axis Control<a class="headerlink" href="#standalone-axis-control" title="Link to this heading">#</a></h2>
 <p>For applications that do not use trajectory-based planning,
@@ -699,12 +768,12 @@ ensure the robot workspace is clear before running.</p>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <p>They are <strong>mutually exclusive with a running controller.</strong> While
-<code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code>, <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code>, or
-<code class="docutils literal notranslate"><span class="pre">differential_drive_controller</span></code> is <code class="docutils literal notranslate"><span class="pre">active</span></code>, every one of these except
-<code class="docutils literal notranslate"><span class="pre">stop</span></code> answers <code class="docutils literal notranslate"><span class="pre">success:</span> <span class="pre">false</span></code>. If your planner drives the axes
-directly, do not also run the trajectory controller — either deactivate it
-through <code class="docutils literal notranslate"><span class="pre">/wmx/lifecycle/set_node_state</span></code>, or drop it from
-<code class="docutils literal notranslate"><span class="pre">managed_nodes</span></code> in the config YAML.</p>
+any controller listed in <code class="docutils literal notranslate"><span class="pre">motion_controllers</span></code> is <code class="docutils literal notranslate"><span class="pre">active</span></code>, every one of
+these except <code class="docutils literal notranslate"><span class="pre">stop</span></code> answers <code class="docutils literal notranslate"><span class="pre">success:</span> <span class="pre">false</span></code>. For an arm that is <strong>both</strong>
+<code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code> and <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code>. If your
+planner drives the axes directly, deactivate both through
+<code class="docutils literal notranslate"><span class="pre">/wmx/lifecycle/set_node_state</span></code>, or drop them from <code class="docutils literal notranslate"><span class="pre">managed_nodes</span></code> in
+the config YAML.</p>
 </div>
 <p>See <a class="reference internal" href="custom_application.html"><span class="doc">Building Custom Applications</span></a> for Python examples using direct axis control,
 and <a class="reference internal" href="../api_reference/ros2_services.html"><span class="doc">ROS2 Services</span></a> for every field and the startup
@@ -733,12 +802,12 @@ sequence.</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="nav2_integration.html"
+       href="robot_option_integration.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Nav2 Navigation (Mobile Base)</p>
+        <p class="prev-next-title">WMX3 Robot Option</p>
       </div>
     </a>
     <a class="right-next"

@@ -300,6 +300,7 @@
 <li class="toctree-l2"><a class="reference internal" href="moveit2_integration.html">MoveIt2 Motion Planning</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Isaac cuMotion Accelerated Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html">Nav2 Navigation (Mobile Base)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html">WMX3 Robot Option</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_planner.html">Custom Planner Integration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_application.html">Building Custom Applications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="intelligence_integration.html">Natural-Language and Vision Control (VLM / LLM)</a></li>
@@ -414,8 +415,9 @@ document.addEventListener("DOMContentLoaded", function() {
 <p>NVIDIA Isaac cuMotion provides GPU-accelerated trajectory planning as an
 alternative to the default MoveIt2 OMPL planners. It plugs into MoveIt2 as the
 planning pipeline, so the rest of the stack is unchanged: planned trajectories
-still flow through the <code class="docutils literal notranslate"><span class="pre">moveit2_api</span></code> services and execute on the WMX
-<code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code>. cuMotion is provided by the
+still come from the <code class="docutils literal notranslate"><span class="pre">moveit2_api</span></code> services and execute on the WMX
+<code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code>. OMPL stays loaded as a second pipeline.
+cuMotion is provided by the
 <code class="docutils literal notranslate"><span class="pre">movensys_manipulator_isaac_ros_config</span></code> package in the
 <a class="reference external" href="https://github.com/movensys/movensys-manipulator">movensys-manipulator</a>
 repository.</p>
@@ -427,7 +429,7 @@ repository.</p>
 <li><p>Isaac ROS prerequisites (see the
 <a class="reference external" href="https://nvidia-isaac-ros.github.io/getting_started/index.html">Isaac ROS getting-started guide</a>)</p></li>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">movensys-manipulator</span></code> container built with an Isaac ROS image, i.e.
-<code class="docutils literal notranslate"><span class="pre">MOVENSYS_ROS_VERSION=isaac-ros_4.1</span></code> or <code class="docutils literal notranslate"><span class="pre">isaac-ros_3.2</span></code></p></li>
+<code class="docutils literal notranslate"><span class="pre">MOVENSYS_ROS_VERSION=isaac-ros_4.1</span></code> (Jazzy) or <code class="docutils literal notranslate"><span class="pre">isaac-ros_3.2</span></code> (Humble)</p></li>
 <li><p>For Isaac Sim scenes, the
 <a class="reference external" href="https://github.com/movensys/movensys-simulation">movensys-simulation</a> repo</p></li>
 </ul>
@@ -446,7 +448,8 @@ Do not run both — they would fight over <code class="docutils literal notransl
 (OMPL) or step <strong>3b</strong> (cuMotion), never both.</p>
 </div>
 <p>Commands run through the <code class="docutils literal notranslate"><span class="pre">mros</span></code> container helper.</p>
-<p><strong>Real robot:</strong></p>
+<p><strong>Real robot:</strong> start WMX R2 first, exactly as in <a class="reference internal" href="moveit2_integration.html"><span class="doc">MoveIt2 Motion Planning</span></a>
+(step 1), then:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Isaac cuMotion: move_group with the cuMotion planner, plus the</span>
 <span class="c1"># moveit2_api services</span>
 mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_manipulator_isaac_ros_config<span class="w"> </span>isaac_cumotion.launch.py
@@ -455,8 +458,10 @@ mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> <
 mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_manipulator_moveit_config<span class="w"> </span>trajectory_test.launch.py
 </pre></div>
 </div>
-<p><strong>Simulation / hardware-in-the-loop:</strong> start the simulator bridge first and add
-<code class="docutils literal notranslate"><span class="pre">use_sim_time:=true</span></code> to each command:</p>
+<p><strong>Hardware-in-the-loop (HIL):</strong> start WMX R2 with <code class="docutils literal notranslate"><span class="pre">use_sim_time:=true</span></code> on the
+WMX3 simulation platform, then run the two commands above with
+<code class="docutils literal notranslate"><span class="pre">use_sim_time:=true</span></code>. Do not start <code class="docutils literal notranslate"><span class="pre">sim_bridge</span></code>.</p>
+<p><strong>Simulation:</strong> WMX R2 is not used. The simulator bridge takes its place:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_manipulator_moveit_config<span class="w"> </span>sim_bridge.launch.py<span class="w"> </span>use_sim_time:<span class="o">=</span><span class="nb">true</span>
 mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_manipulator_isaac_ros_config<span class="w"> </span>isaac_cumotion.launch.py<span class="w"> </span><span class="se">\</span>
 <span class="w">     </span>use_sim_time:<span class="o">=</span><span class="nb">true</span>
@@ -465,21 +470,27 @@ mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> <
 </pre></div>
 </div>
 <p>Add <code class="docutils literal notranslate"><span class="pre">rsp:=false</span></code> when the robot description is already published by Gazebo
-or by <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code>.</p>
+or by <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code>. <code class="docutils literal notranslate"><span class="pre">trajectory_test.launch.py</span></code> has waypoints for
+<code class="docutils literal notranslate"><span class="pre">dobot_cr3a</span></code> and <code class="docutils literal notranslate"><span class="pre">dobot_cr5a</span></code> only.</p>
 </section>
 <section id="obstacle-avoidance-nvblox">
 <h2>Obstacle Avoidance (Nvblox)<a class="headerlink" href="#obstacle-avoidance-nvblox" title="Link to this heading">#</a></h2>
 <p>For collision-aware planning against a live depth reconstruction, use the
-combined cuMotion + Nvblox launch together with the obstacle-avoidance demo:</p>
+combined cuMotion + Nvblox launch together with the obstacle-avoidance demo. It
+starts cuMotion itself, so do not run <code class="docutils literal notranslate"><span class="pre">isaac_cumotion.launch.py</span></code> as well:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_manipulator_isaac_ros_config<span class="w"> </span><span class="se">\</span>
-<span class="w">     </span>isaac_cumotion_nvblox.launch.py<span class="w"> </span>use_sim_time:<span class="o">=</span><span class="nb">true</span>
+<span class="w">     </span>isaac_cumotion_nvblox.launch.py
 mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_manipulator_moveit_config<span class="w"> </span><span class="se">\</span>
-<span class="w">     </span>obstacle_avoidance.launch.py<span class="w"> </span>use_sim_time:<span class="o">=</span><span class="nb">true</span>
+<span class="w">     </span>obstacle_avoidance.launch.py
 </pre></div>
 </div>
+<p>Start WMX R2 (HIL, real) or <code class="docutils literal notranslate"><span class="pre">sim_bridge</span></code> (simulation) first, as above, and add
+<code class="docutils literal notranslate"><span class="pre">use_sim_time:=true</span></code> to both commands in simulation and HIL. The Nvblox and
+obstacle-avoidance configuration is for <code class="docutils literal notranslate"><span class="pre">dobot_cr3a</span></code> only.</p>
 <p>Additional Isaac ROS launch files include <code class="docutils literal notranslate"><span class="pre">isaac_apriltag.launch.py</span></code>,
-<code class="docutils literal notranslate"><span class="pre">isaac_nvblox.launch.py</span></code>, and <code class="docutils literal notranslate"><span class="pre">isaac_cumotion_apriltag.launch.py</span></code> for the
-AprilTag and combined perception scenarios.</p>
+<code class="docutils literal notranslate"><span class="pre">isaac_nvblox.launch.py</span></code>, and <code class="docutils literal notranslate"><span class="pre">isaac_cumotion_apriltag.launch.py</span></code> (cuMotion
+and AprilTag in one launch). To combine AprilTag with obstacle avoidance, run
+<code class="docutils literal notranslate"><span class="pre">isaac_cumotion_nvblox.launch.py</span></code> and <code class="docutils literal notranslate"><span class="pre">isaac_apriltag.launch.py</span></code> together.</p>
 </section>
 <section id="cumotion-vs-moveit2-ompl">
 <h2>cuMotion vs. MoveIt2 OMPL<a class="headerlink" href="#cumotion-vs-moveit2-ompl" title="Link to this heading">#</a></h2>
@@ -495,7 +506,7 @@ AprilTag and combined perception scenarios.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Planning pipeline</p></td>
-<td><p>GPU-accelerated planner that replaces OMPL inside MoveIt2</p></td>
+<td><p>GPU-accelerated default planner inside MoveIt2, in place of OMPL</p></td>
 </tr>
 <tr class="row-odd"><td><p>Execution</p></td>
 <td><p>Same <code class="docutils literal notranslate"><span class="pre">moveit2_api</span></code> services and WMX <code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code></p></td>

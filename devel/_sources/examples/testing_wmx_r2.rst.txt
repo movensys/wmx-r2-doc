@@ -1,10 +1,6 @@
 Testing WMX R2
 ===============
 
-Once WMX R2 is installed and built, you can validate it in two ways: in
-simulation, with no physical hardware, or against real EtherCAT hardware.
-Start with simulation, then move to real hardware.
-
 Everything on this page uses the **general nodes** — the five robot-agnostic
 nodes in ``wmx_r2_package``. They are the lowest layer of WMX R2: no URDF, no
 planner, no robot model. If you can move an axis and read an I/O bit here,
@@ -23,12 +19,6 @@ The WMX R2 nodes talk to the WMX engine, which talks to EtherCAT — there is
 no built-in mock hardware mode in ROS. The mode is selected in
 ``/opt/wmx3/Module.ini`` by enabling either the simulation platform or the
 EtherCAT platform.
-
-.. note::
-
-   ``Module.ini`` is part of the WMX Runtime, which lives **on the host** at
-   ``/opt/wmx3/`` and is bind-mounted into the container. Edit it on the host
-   and restart the nodes; there is no need to rebuild the image.
 
 .. tab-set::
 

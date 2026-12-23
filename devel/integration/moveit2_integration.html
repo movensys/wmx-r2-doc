@@ -47,6 +47,365 @@
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/design-tabs.js?v=f930bc37"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (true) {
+                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-0da2c81c-c2e7-43ca-be85-d49997eb71e9]").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (true) {
+        const mermaids_to_add_zoom = 1 === -1 ? mermaids_active.length : 1;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-0da2c81c-c2e7-43ca-be85-d49997eb71e9]").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (true) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false}},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false}},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'integration/moveit2_integration';</script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <script src="../_static/toc-sidebar.js?v=ae5e43d1"></script>
@@ -300,6 +659,7 @@
 <li class="toctree-l2 current"><a class="current reference internal" href="#">MoveIt2 Motion Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="cumotion_integration.html">Isaac cuMotion Accelerated Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nav2_integration.html">Nav2 Navigation (Mobile Base)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="robot_option_integration.html">WMX3 Robot Option</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_planner.html">Custom Planner Integration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="custom_application.html">Building Custom Applications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="intelligence_integration.html">Natural-Language and Vision Control (VLM / LLM)</a></li>
@@ -424,23 +784,129 @@ EtherCAT.</p>
 </section>
 <section id="architecture">
 <h2>Architecture<a class="headerlink" href="#architecture" title="Link to this heading">#</a></h2>
-<img alt="MoveIt2 integration — end-to-end data flow" class="with-border align-center" src="../_images/moveIt2_trajectory_flow.png" />
+<p>There are two ways to move the arm. A <strong>planned move</strong> goes through
+<code class="docutils literal notranslate"><span class="pre">move_group</span></code> and <code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code> (JTC). <strong>Live jogging</strong> goes
+through MoveIt Servo and <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> (JPC).</p>
+<figure class="align-default" id="id2">
+<pre data-zoom-id="id-0da2c81c-c2e7-43ca-be85-d49997eb71e9" class="mermaid">
+        flowchart TB
+    APP[&quot;Your application&quot;]
+
+    subgraph MAN[&quot;Manipulator container&quot;]
+        API[&quot;moveit2_api&lt;br/&gt;/wmx/moveit2/*&quot;]
+        MG[&quot;move_group&lt;br/&gt;OMPL · CHOMP · Pilz&quot;]
+        SERVO[&quot;MoveIt Servo&lt;br/&gt;servo_node&quot;]
+    end
+
+    subgraph WMXR2[&quot;WMX R2 container&quot;]
+        JTC[&quot;&lt;b&gt;JTC&lt;/b&gt;&lt;br/&gt;joint_trajectory_controller&lt;br/&gt;cubic spline&quot;]
+        JPC[&quot;&lt;b&gt;JPC&lt;/b&gt;&lt;br/&gt;joint_position_controller&lt;br/&gt;cyclic buffer&quot;]
+        GRIP[&quot;gripper_controller&lt;br/&gt;/wmx/set_gripper&quot;]
+        ARB{{&quot;JTC or JPC,&lt;br/&gt;one at a time&quot;}}
+        ENGINE[&quot;WMX3 engine&lt;br/&gt;real-time cycle&quot;]
+        JSB[&quot;&lt;b&gt;JSB&lt;/b&gt;&lt;br/&gt;joint_state_broadcaster&quot;]
+    end
+
+    DRIVES[&quot;Servo drives&lt;br/&gt;and I/O&quot;]
+    STATES[&quot;/joint_states, 100 Hz&lt;br/&gt;to move_group&lt;br/&gt;and MoveIt Servo&quot;]
+
+    APP --&gt; API
+    API --&gt; MG
+    MG --&gt;|&quot;FollowJointTrajectory&lt;br/&gt;whole trajectory&quot;| JTC
+    JTC --&gt; ARB
+
+    APP ---&gt; SERVO
+    SERVO --&gt;|&quot;JointTrajectory&lt;br/&gt;one point every 25 ms&quot;| JPC
+    JPC --&gt; ARB
+
+    ARB --&gt; ENGINE
+    GRIP --&gt;|&quot;output bit&quot;| ENGINE
+    ENGINE --&gt;|&quot;encoder&lt;br/&gt;feedback&quot;| JSB
+    ENGINE &lt;---&gt;|&quot;EtherCAT&quot;| DRIVES
+    JSB --&gt; STATES
+
+    classDef user fill:#f1f5f9,stroke:#475569,color:#0f172a
+    classDef plan fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
+    classDef jog fill:#ffedd5,stroke:#ea580c,stroke-width:2px,color:#7c2d12
+    classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef engine fill:#0f172a,stroke:#334155,stroke-width:2px,color:#ffffff
+
+    class APP,GRIP,DRIVES,ARB user
+    class API,MG,JTC plan
+    class SERVO,JPC jog
+    class JSB,STATES state
+    class ENGINE engine
+
+    style MAN fill:none,stroke:#94a3b8,stroke-dasharray:5 5
+    style WMXR2 fill:none,stroke:#94a3b8,stroke-dasharray:5 5
+
+    linkStyle 0,1,2,3 stroke:#2563eb,stroke-width:2px
+    linkStyle 4,5,6 stroke:#ea580c,stroke-width:2px
+    linkStyle 9,11 stroke:#16a34a,stroke-width:2px
+    </pre><figcaption>
+<p><span class="caption-text">MoveIt2 and WMX R2: planned moves (blue), live jogging (orange) and feedback (green)</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<div class="pst-scrollable-table-container"><table class="table" id="id3">
+<caption><span class="caption-text">WMX R2 nodes in this path</span><a class="headerlink" href="#id3" title="Link to this table">#</a></caption>
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 66.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Node</p></th>
+<th class="head"><p>Role</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code> (<strong>JTC</strong>)</p></td>
+<td><p>Runs a whole planned trajectory as one cubic spline and reports the
+result to <code class="docutils literal notranslate"><span class="pre">move_group</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> (<strong>JPC</strong>)</p></td>
+<td><p>Turns the MoveIt Servo stream into one command per engine cycle, within
+the speed and acceleration limits of each joint</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">joint_state_broadcaster</span></code> (<strong>JSB</strong>)</p></td>
+<td><p>Switches the servos on at startup and publishes <code class="docutils literal notranslate"><span class="pre">/joint_states</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">gripper_controller</span></code></p></td>
+<td><p>Opens and closes the gripper. Started only with <code class="docutils literal notranslate"><span class="pre">use_gripper:=true</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>JTC and JPC drive the same axes, so only one moves them at a time. They agree
+through two topics, <code class="docutils literal notranslate"><span class="pre">/moveit2_trajectory/execution_active</span></code> and
+<code class="docutils literal notranslate"><span class="pre">/joint_position_controller/stream_active</span></code>. A planned move always wins: JPC
+stops its stream, and JTC starts once the axes are idle. See
+<a class="reference internal" href="../api_reference/ros2_topics.html#controller-arbitration"><span class="std std-ref">Controller arbitration topics</span></a>.</p>
+<p>The launch also starts the engine, core motion, I/O, EtherCAT and lifecycle
+manager nodes. See <a class="reference internal" href="../api_reference/wmx_r2_package.html"><span class="doc">wmx_r2_package</span></a>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The diagram shows HIL and real mode. In simulation, <code class="docutils literal notranslate"><span class="pre">sim_bridge</span></code> takes the
+place of WMX R2.</p>
+</div>
 <p>The <code class="docutils literal notranslate"><span class="pre">moveit2_api</span></code> node (in <code class="docutils literal notranslate"><span class="pre">movensys_manipulator_moveit_config</span></code>) hosts
 a MoveIt2 <code class="docutils literal notranslate"><span class="pre">MoveGroupInterface</span></code> client and exposes simple pose/joint services
 under <code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/</span></code>. For each request it:</p>
 <ol class="arabic simple">
 <li><p>Sets a joint or Cartesian target on the move group.</p></li>
-<li><p>Plans with MoveIt2 (OMPL), or computes a Cartesian path for straight-line
-moves.</p></li>
-<li><p>Time-parameterizes the trajectory with Time-Optimal Trajectory Generation
-(TOTG), applying velocity and acceleration scaling.</p></li>
-<li><p>Executes it, which streams the trajectory to the WMX
-<code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code> for deterministic execution on the servos.</p></li>
+<li><p>Plans with the default MoveIt2 pipeline (OMPL), or computes a Cartesian path
+for straight-line moves. A Cartesian move fails if the full path cannot be
+computed.</p></li>
+<li><p>Applies the velocity and acceleration scaling from <code class="docutils literal notranslate"><span class="pre">moveit2_client.yaml</span></code>
+(<code class="docutils literal notranslate"><span class="pre">vel_scale</span></code>, <code class="docutils literal notranslate"><span class="pre">acc_scale</span></code>). Cartesian paths are timed with Time-Optimal
+Trajectory Generation (TOTG).</p></li>
+<li><p>Executes it: <code class="docutils literal notranslate"><span class="pre">move_group</span></code> sends one <code class="docutils literal notranslate"><span class="pre">FollowJointTrajectory</span></code> goal to the
+WMX <code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code>, which runs it on the servos.</p></li>
 </ol>
-<p>It also publishes the live end-effector pose on <code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/eef_pose</span></code>
-(<code class="docutils literal notranslate"><span class="pre">geometry_msgs/PoseStamped</span></code>) and orientation on <code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/eef_rpy</span></code>
-(<code class="docutils literal notranslate"><span class="pre">geometry_msgs/Vector3Stamped</span></code>), and calls <code class="docutils literal notranslate"><span class="pre">/wmx/set_gripper</span></code> for gripper
-actions.</p>
+<p><code class="docutils literal notranslate"><span class="pre">moveit.launch.py</span></code> loads three pipelines: <code class="docutils literal notranslate"><span class="pre">ompl</span></code>, <code class="docutils literal notranslate"><span class="pre">chomp</span></code> and
+<code class="docutils literal notranslate"><span class="pre">pilz_industrial_motion_planner</span></code>. It also starts RViz and MoveIt Servo (see
+<a class="reference internal" href="#live-jogging-with-moveit-servo">Live jogging with MoveIt Servo</a>).</p>
+<p>The gripper is not part of this node. Call <code class="docutils literal notranslate"><span class="pre">/wmx/set_gripper</span></code>, which WMX R2
+serves, directly.</p>
 </section>
 <section id="setup">
 <h2>Setup<a class="headerlink" href="#setup" title="Link to this heading">#</a></h2>
@@ -466,7 +932,8 @@ enter the container with the <code class="docutils literal notranslate"><span cl
 (selects the MoveIt config)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MOVENSYS_ROS_VERSION</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">isaac-ros_4.1</span></code>, <code class="docutils literal notranslate"><span class="pre">isaac-ros_3.2</span></code>, or <code class="docutils literal notranslate"><span class="pre">general</span></code></p></td>
+<td><p>Container image: <code class="docutils literal notranslate"><span class="pre">general</span></code>, <code class="docutils literal notranslate"><span class="pre">intel-xpu</span></code>, <code class="docutils literal notranslate"><span class="pre">isaac-ros_4.1</span></code> (Jazzy)
+or <code class="docutils literal notranslate"><span class="pre">isaac-ros_3.2</span></code> (Humble)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CPU_ARCH</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">x86-64</span></code> or <code class="docutils literal notranslate"><span class="pre">arm64</span></code></p></td>
@@ -483,8 +950,8 @@ CycloneDDS buffer tuning, and container build steps.</p>
 <code class="docutils literal notranslate"><span class="pre">wros</span></code> (as root, for real-time scheduling); MoveIt2 runs in the
 <code class="docutils literal notranslate"><span class="pre">movensys-manipulator</span></code> container and is launched with <code class="docutils literal notranslate"><span class="pre">mros</span></code>. Both need
 the same <code class="docutils literal notranslate"><span class="pre">ROS_DOMAIN_ID</span></code> and <code class="docutils literal notranslate"><span class="pre">RMW_IMPLEMENTATION</span></code>.</p>
-<p>For a real robot:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># 1. WMX R2, from the WMX R2 container (see launch_manipulator.md)</span>
+<p><strong>Real robot:</strong></p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># 1. WMX R2, from the WMX R2 container (Dobot CR3A shown)</span>
 wros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>wmx_r2_package<span class="w"> </span>wmx_r2_manipulator.launch.py<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>use_sim_time:<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s1">'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr3a_manipulator_config.yaml'</span><span class="w"> </span><span class="se">\</span>
@@ -499,14 +966,30 @@ mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> <
 mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_manipulator_moveit_config<span class="w"> </span>trajectory_test.launch.py
 </pre></div>
 </div>
-<p>Add <code class="docutils literal notranslate"><span class="pre">rsp:=false</span></code> to <code class="docutils literal notranslate"><span class="pre">moveit.launch.py</span></code> when the robot description is
-already published — by Gazebo, or by the <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code> launch.</p>
-<p>For simulation or hardware-in-the-loop, start the simulator bridge first and
-pass <code class="docutils literal notranslate"><span class="pre">use_sim_time:=true</span></code>:</p>
+<p>For another robot, change the <code class="docutils literal notranslate"><span class="pre">cr3a</span></code> prefix in both file names to <code class="docutils literal notranslate"><span class="pre">cr5a</span></code>,
+<code class="docutils literal notranslate"><span class="pre">ovr6048k1-v</span></code> or <code class="docutils literal notranslate"><span class="pre">nachi_mz07</span></code>, and set <code class="docutils literal notranslate"><span class="pre">MANIPULATOR_MODEL</span></code> to match. Leave
+out <code class="docutils literal notranslate"><span class="pre">use_gripper:=true</span></code>: only the CR3A example has a gripper configured. All
+launch commands, including the <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code> ones, are in
+<a class="reference external" href="https://github.com/movensys/wmx-r2/blob/main/doc/launch_manipulator.md">launch_manipulator.md</a>.</p>
+<p><strong>Hardware-in-the-loop (HIL):</strong> open the HIL scene, then run the same three
+commands with <code class="docutils literal notranslate"><span class="pre">use_sim_time:=true</span></code> on each one, including the WMX R2 launch.
+Set WMX3 to the simulation platform first
+(<a class="reference internal" href="../getting_started/install_wmx_runtime.html"><span class="doc">Install WMX Runtime</span></a>). Do not start <code class="docutils literal notranslate"><span class="pre">sim_bridge</span></code>.</p>
+<p><strong>Simulation:</strong> WMX R2 is not used. The simulator bridge takes its place:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_manipulator_moveit_config<span class="w"> </span>sim_bridge.launch.py<span class="w"> </span>use_sim_time:<span class="o">=</span><span class="nb">true</span>
-mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_manipulator_moveit_config<span class="w"> </span>moveit.launch.py<span class="w"> </span><span class="se">\</span>
-<span class="w">     </span>use_sim_time:<span class="o">=</span><span class="nb">true</span>
+mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_manipulator_moveit_config<span class="w"> </span>moveit.launch.py<span class="w"> </span>use_sim_time:<span class="o">=</span><span class="nb">true</span>
+mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> </span>movensys_manipulator_moveit_config<span class="w"> </span>trajectory_test.launch.py<span class="w"> </span>use_sim_time:<span class="o">=</span><span class="nb">true</span>
 </pre></div>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ul class="simple">
+<li><p>Add <code class="docutils literal notranslate"><span class="pre">rsp:=false</span></code> to <code class="docutils literal notranslate"><span class="pre">moveit.launch.py</span></code> when the robot description is
+already published by Gazebo or by the <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code> launch.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">trajectory_test.launch.py</span></code> has waypoints for <code class="docutils literal notranslate"><span class="pre">dobot_cr3a</span></code> and
+<code class="docutils literal notranslate"><span class="pre">dobot_cr5a</span></code> only. For the other robots it stops with an error, so move
+them with the services below or from RViz.</p></li>
+</ul>
 </div>
 </section>
 <section id="service-api">
@@ -547,21 +1030,23 @@ mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> <
 <td><p><code class="docutils literal notranslate"><span class="pre">MovePose</span></code></p></td>
 <td><p>Plan to a pose target in joint space (base frame)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/eef_pose</span></code> / <code class="docutils literal notranslate"><span class="pre">eef_rpy</span></code></p></td>
-<td><p>topics</p></td>
-<td><p>Continuously published end-effector pose and roll/pitch/yaw</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/joint_movement</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/joint_movement</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">MoveJoints</span></code></p></td>
 <td><p>Absolute joint-space move</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/relative_joint_movement</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/relative_joint_movement</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">MoveJoints</span></code></p></td>
 <td><p>Relative (incremental) joint-space move</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>Each move service answers after the motion has finished, with <code class="docutils literal notranslate"><span class="pre">success</span></code> and
+<code class="docutils literal notranslate"><span class="pre">message</span></code>. Moves run one at a time.</p>
+<p>The node also publishes the end-effector pose at 100 Hz:
+<code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/eef_pose</span></code> (<code class="docutils literal notranslate"><span class="pre">geometry_msgs/PoseStamped</span></code>) and
+<code class="docutils literal notranslate"><span class="pre">/wmx/moveit2/eef_rpy</span></code> (<code class="docutils literal notranslate"><span class="pre">geometry_msgs/Vector3Stamped</span></code>, roll/pitch/yaw in
+radians).</p>
 </section>
 <section id="examples">
 <h2>Examples<a class="headerlink" href="#examples" title="Link to this heading">#</a></h2>
@@ -570,6 +1055,8 @@ mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> <
 <span class="w">     </span>movensys_manipulator_moveit_config/srv/GetEefPose
 </pre></div>
 </div>
+<p>The pose and joint values below are for the CR3A. Check them against your robot
+and workspace before you run them.</p>
 <p>Absolute Cartesian move (base frame):</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mros<span class="w"> </span>ros2<span class="w"> </span>service<span class="w"> </span>call<span class="w"> </span>/wmx/moveit2/absolute_base_eef_cartesian<span class="w"> </span><span class="se">\</span>
 <span class="w">     </span>movensys_manipulator_moveit_config/srv/MovePose<span class="w"> </span><span class="se">\</span>
@@ -582,17 +1069,39 @@ mros<span class="w"> </span>ros2<span class="w"> </span>launch<span class="w"> <
 <span class="w">     </span><span class="s1">'"{joint_names: [joint1, joint2, joint3, joint4, joint5, joint6], joint_values: [0.0, 0.0, -1.57, 0.0, 1.57, 0.0]}"'</span>
 </pre></div>
 </div>
-<p>Open or close the gripper:</p>
+<p>Close the gripper (<code class="docutils literal notranslate"><span class="pre">false</span></code> opens it). WMX R2 must be launched with
+<code class="docutils literal notranslate"><span class="pre">use_gripper:=true</span></code>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mros<span class="w"> </span>ros2<span class="w"> </span>service<span class="w"> </span>call<span class="w"> </span>/wmx/set_gripper<span class="w"> </span>std_srvs/srv/SetBool<span class="w"> </span><span class="s1">'"{data: true}"'</span>
 </pre></div>
 </div>
 </section>
+<section id="live-jogging-with-moveit-servo">
+<h2>Live jogging with MoveIt Servo<a class="headerlink" href="#live-jogging-with-moveit-servo" title="Link to this heading">#</a></h2>
+<p>The services above plan a full move first. To move the arm continuously, for
+example from a keyboard or a VR controller, use MoveIt Servo, which
+<code class="docutils literal notranslate"><span class="pre">moveit.launch.py</span></code> and <code class="docutils literal notranslate"><span class="pre">isaac_cumotion.launch.py</span></code> both start:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mros<span class="w"> </span>ros2<span class="w"> </span>run<span class="w"> </span>movensys_manipulator_moveit_config<span class="w"> </span>keyboard_teleop
+</pre></div>
+</div>
+<p>In simulation and HIL, add <code class="docutils literal notranslate"><span class="pre">--ros-args</span> <span class="pre">-p</span> <span class="pre">use_sim_time:=true</span></code>. Press <code class="docutils literal notranslate"><span class="pre">j</span></code> for
+joint, <code class="docutils literal notranslate"><span class="pre">t</span></code> for Cartesian or <code class="docutils literal notranslate"><span class="pre">p</span></code> for pose mode, then jog.</p>
+<p>Servo streams joint targets to
+<code class="docutils literal notranslate"><span class="pre">/movensys_manipulator_arm_controller/joint_trajectory</span></code>. The WMX
+<code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> turns them into a command for every engine cycle
+and limits the speed and acceleration of each joint.</p>
+<p>A planned move has priority over jogging. When a planned move starts, the servo
+stream is <strong>stopped at once</strong>, not slowed down. See
+<a class="reference internal" href="../api_reference/ros2_topics.html#controller-arbitration"><span class="std std-ref">Controller arbitration topics</span></a>.</p>
+<p>The <a class="reference external" href="https://github.com/movensys/movensys-manipulator/blob/main/doc/3d_api_example.md">API examples</a>
+show the Servo topics, and <a class="reference external" href="https://github.com/movensys/movensys-manipulator/blob/main/doc/quest_servo_teleop.md">Quest teleoperation</a>
+covers the VR controller (CR3A).</p>
+</section>
 <section id="trajectory-execution">
 <h2>Trajectory Execution<a class="headerlink" href="#trajectory-execution" title="Link to this heading">#</a></h2>
-<p>Planned trajectories are streamed to the WMX <code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code>,
-which executes them with cubic spline interpolation
+<p>The WMX <code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code> receives the whole planned trajectory
+and executes it with cubic spline interpolation
 (<code class="docutils literal notranslate"><span class="pre">AdvancedMotion::StartCSplinePos()</span></code>) on a deterministic real-time cycle.
-See <a class="reference internal" href="../api_reference/ros2_actions.html"><span class="doc">ROS2 Actions</span></a> for the execution details and limits.</p>
+See <a class="reference internal" href="custom_planner.html"><span class="doc">Custom Planner Integration</span></a> for the limits that apply to a trajectory.</p>
 </section>
 <section id="see-also">
 <h2>See Also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>

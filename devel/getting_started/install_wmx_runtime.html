@@ -300,6 +300,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../integration/moveit2_integration.html">MoveIt2 Motion Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/cumotion_integration.html">Isaac cuMotion Accelerated Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/nav2_integration.html">Nav2 Navigation (Mobile Base)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../integration/robot_option_integration.html">WMX3 Robot Option</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/custom_planner.html">Custom Planner Integration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/custom_application.html">Building Custom Applications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/intelligence_integration.html">Natural-Language and Vision Control (VLM / LLM)</a></li>
@@ -423,10 +424,7 @@ handles both cyclic process data (PDO) and configuration data (SDO) on the bus.<
 motion engine and talks to the servo drives directly over EtherCAT.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
-<p>Running the motion on a single PC removes the separate controller box and the
-cabling that connects it. This shrinks the overall footprint and lowers the
-parts count and cost. It is also what makes One-Chip Physical AI possible: the
-motion runs on the same chip as the AI that decides it. The motion runs in software on a real-time kernel instead of on fixed controller
+<p>The motion runs in software on a real-time kernel instead of on fixed controller
 hardware. WMX software motion drives up to 128 axes on a 31.25 µs to 1 ms cycle and keeps
 deterministic real-time performance.</p>
 <figure class="align-default" id="id2">
@@ -442,13 +440,6 @@ the highest EtherCAT master. It exposes more than 200
 APIs for trajectory conversion, EtherCAT and fieldbus communication, digital and
 analog I/O, and engine control. Users can build applications in C, C++, C#, or
 Python. This is the same engine that WMX R2 drives underneath the ROS2 layer.</p>
-<p>WMX has been proven over 25 years in demanding industrial fields such as
-semiconductor and precision robotics. The runtime is free to evaluate in renewable
-6-hour sessions that you extend by restarting the engine. A commercial license removes the time
-limit for production use.</p>
-<p>With the real-time kernel in place (see <a class="reference internal" href="computer_setup.html"><span class="doc">Computer Setup</span></a>), install the WMX
-runtime, isolate the CPU cores for the real-time threads, and point the runtime
-at the EtherCAT NIC.</p>
 </section>
 <section id="install-the-wmx-runtime">
 <h2>1. Install the WMX runtime<a class="headerlink" href="#install-the-wmx-runtime" title="Link to this heading">#</a></h2>
@@ -500,12 +491,8 @@ or contact your MOVENSYS representative.</p>
 keeping housekeeping work off them. The examples below reserve core <code class="docutils literal notranslate"><span class="pre">3</span></code> for the
 control loop and core <code class="docutils literal notranslate"><span class="pre">2</span></code> for the universal NIC kernel driver, so both cores
 are isolated on every platform.</p>
-<p>The kernel parameters are the same on every CPU architecture; only where you
-put them depends on the bootloader your system uses. Select the tab that matches
-your bootloader:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>isolcpus=2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1 acpi_irq_nobalance noirqbalance
-</pre></div>
-</div>
+<p>Select the tab that matches your bootloader, or the Intel Core Ultra tab if you
+have one of those chips:</p>
 <div class="sd-tab-set docutils">
 <input checked="checked" id="sd-tab-item-2" name="sd-tab-set-1" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="grub" for="sd-tab-item-2">
@@ -534,13 +521,20 @@ parameters to the <code class="docutils literal notranslate"><span class="pre">A
 </pre></div>
 </div>
 </div>
-</div>
-<div class="admonition tip">
-<p class="admonition-title">Tip</p>
-<p><strong>Tighter timing on Intel Core Ultra.</strong></p>
-<p>For the most consistent latency, use this line in
-<code class="docutils literal notranslate"><span class="pre">GRUB_CMDLINE_LINUX_DEFAULT</span></code> instead:</p>
+<input id="sd-tab-item-4" name="sd-tab-set-1" type="radio">
+<label class="sd-tab-label" data-sync-group="tab" data-sync-id="intel-core-ultra" for="sd-tab-item-4">
+Intel Core Ultra</label><div class="sd-tab-content docutils">
+<p>For tighter timing on Intel Core Ultra (GRUB), use this line <strong>instead
+of</strong> the one in the GRUB tab. Edit <code class="docutils literal notranslate"><span class="pre">/etc/default/grub</span></code> and set
+<code class="docutils literal notranslate"><span class="pre">GRUB_CMDLINE_LINUX_DEFAULT</span></code>:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>GRUB_CMDLINE_LINUX_DEFAULT="isolcpus=managed_irq,domain,2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1 intel_pstate=disable processor.max_cstate=1 idle=poll"
+</pre></div>
+</div>
+<p>If you already added the GRUB tab’s isolation parameters to
+<code class="docutils literal notranslate"><span class="pre">GRUB_CMDLINE_LINUX</span></code>, remove them so they are not set twice.</p>
+<p>Apply the change and reboot:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>update-grub
+sudo<span class="w"> </span>reboot
 </pre></div>
 </div>
 <ul class="simple">
@@ -549,6 +543,7 @@ parameters to the <code class="docutils literal notranslate"><span class="pre">A
 <li><p>Core Ultra chips mix P-cores, E-cores and LP-E-cores. Pin the control
 loop to isolated <strong>P-cores</strong>.</p></li>
 </ul>
+</div>
 </div>
 <p><strong>Pin the WMX engine to the isolated core.</strong> Isolating the core keeps other work
 off it; you still have to tell the WMX engine to run there. Edit
@@ -567,8 +562,8 @@ over EtherCAT or runs against a simulated bus. The platforms are declared in
 the other off with <code class="docutils literal notranslate"><span class="pre">disable</span> <span class="pre">=</span> <span class="pre">1</span></code>. Select the tab that matches how you want to
 run the engine.</p>
 <div class="sd-tab-set docutils">
-<input checked="checked" id="sd-tab-item-4" name="sd-tab-set-2" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-4">
+<input checked="checked" id="sd-tab-item-5" name="sd-tab-set-2" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-5">
 EtherCAT</label><div class="sd-tab-content docutils">
 <p>Drive real servo drives over EtherCAT. Enable the EtherCAT platform and
 disable the simulation platform:</p>
@@ -586,8 +581,8 @@ disable the simulation platform:</p>
 </pre></div>
 </div>
 </div>
-<input id="sd-tab-item-5" name="sd-tab-set-2" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-5">
+<input id="sd-tab-item-6" name="sd-tab-set-2" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-6">
 Simulation</label><div class="sd-tab-content docutils">
 <p>Run the engine against a simulated bus with no hardware attached. Enable
 the simulation platform and disable the EtherCAT platform:</p>
@@ -631,91 +626,50 @@ transmit EtherCAT packets.</p></li>
 <p>WMX3’s EtherCAT platform (<code class="docutils literal notranslate"><span class="pre">ec_platform.so</span></code>) sends and receives frames either
 through a NIC-driver DLL (<code class="docutils literal notranslate"><span class="pre">Sock_raw</span></code>, <code class="docutils literal notranslate"><span class="pre">AF_XDP</span></code>, and <code class="docutils literal notranslate"><span class="pre">DPDK</span></code>) or through a dedicated real-time NIC kernel driver
 (<code class="docutils literal notranslate"><span class="pre">rt_*.ko</span></code>). Pick the driver that matches your transport:</p>
-<div class="pst-scrollable-table-container"><table class="table">
+<div class="pst-scrollable-table-container"><table class="table" id="nic-driver-ros-distro">
 <colgroup>
-<col style="width: 22.0%" />
-<col style="width: 42.0%" />
-<col style="width: 36.0%" />
+<col style="width: 20.0%" />
+<col style="width: 34.0%" />
+<col style="width: 30.0%" />
+<col style="width: 16.0%" />
 </colgroup>
 <thead>
 <tr class="row-odd"><th class="head"><p>Driver</p></th>
 <th class="head"><p>Transport</p></th>
 <th class="head"><p>Runtime prerequisites</p></th>
+<th class="head"><p>WMX R2 container</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ndd_sock_raw.so</span></code></p></td>
 <td><p>Linux <code class="docutils literal notranslate"><span class="pre">AF_PACKET</span></code> / <code class="docutils literal notranslate"><span class="pre">SOCK_RAW</span></code> socket</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">CAP_NET_RAW</span></code> (typically root)</p></td>
+<td><p>Humble, Jazzy</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ndd_af_xdp.so</span></code></p></td>
 <td><p>AF_XDP socket / XSK (kernel fast path)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">CAP_NET_RAW</span></code> + <code class="docutils literal notranslate"><span class="pre">CAP_NET_ADMIN</span></code>/<code class="docutils literal notranslate"><span class="pre">CAP_BPF</span></code> (root)</p></td>
+<td><p>Jazzy only</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ndd_dpdk.so</span></code></p></td>
 <td><p>DPDK poll-mode driver (kernel bypass)</p></td>
 <td><p>Hugepages, NIC bound to <code class="docutils literal notranslate"><span class="pre">vfio-pci</span></code>/<code class="docutils literal notranslate"><span class="pre">uio</span></code></p></td>
+<td><p>Jazzy only</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">rt_*.ko</span></code> (dedicated)</p></td>
 <td><p>Dedicated NIC, real-time kernel driver from wmx-nic-driver (lowest
 latency)</p></td>
 <td><p>Tested Intel/Realtek NIC, PREEMPT_RT kernel, driver built for the
 running kernel</p></td>
+<td><p>Humble, Jazzy</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ndd_vnw.so</span></code></p></td>
 <td><p>Virtual network (no hardware)</p></td>
 <td><p>None</p></td>
+<td><p>Humble, Jazzy</p></td>
 </tr>
 </tbody>
 </table>
-</div>
-<div class="admonition important" id="nic-driver-ros-distro">
-<p class="admonition-title">Important</p>
-<p><strong>In the container, AF_XDP and DPDK need ROS 2 Jazzy.</strong></p>
-<p>WMX is installed on the host, but the WMX R2 launch files start the engine
-<strong>inside</strong> <code class="docutils literal notranslate"><span class="pre">wmx_r2_container</span></code>. The engine then loads the NIC driver with
-the libraries of the container, not of the host.</p>
-<p><code class="docutils literal notranslate"><span class="pre">ndd_af_xdp.so</span></code> needs <code class="docutils literal notranslate"><span class="pre">libxdp.so.1</span></code>, and <code class="docutils literal notranslate"><span class="pre">ndd_dpdk.so</span></code> needs DPDK 24
-(<code class="docutils literal notranslate"><span class="pre">librte_ethdev.so.24</span></code>). Ubuntu 24.04 (Jazzy) has these packages. Ubuntu
-22.04 (Humble) does not.</p>
-<div class="pst-scrollable-table-container"><table class="table">
-<colgroup>
-<col style="width: 40.0%" />
-<col style="width: 30.0%" />
-<col style="width: 30.0%" />
-</colgroup>
-<thead>
-<tr class="row-odd"><th class="head"><p>Driver</p></th>
-<th class="head"><p>Jazzy container</p></th>
-<th class="head"><p>Humble container</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ndd_sock_raw.so</span></code></p></td>
-<td><p>Yes</p></td>
-<td><p>Yes</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ndd_af_xdp.so</span></code></p></td>
-<td><p>Yes</p></td>
-<td><p>No</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ndd_dpdk.so</span></code></p></td>
-<td><p>Yes</p></td>
-<td><p>No</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">rt_*.ko</span></code> (dedicated)</p></td>
-<td><p>Yes</p></td>
-<td><p>Yes</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>The Jazzy image already includes the libraries. On Humble, use <code class="docutils literal notranslate"><span class="pre">sock_raw</span></code>
-or a dedicated <code class="docutils literal notranslate"><span class="pre">rt_*.ko</span></code> driver.</p>
-<p>The install commands in the tabs below are for the <strong>host</strong>, and need Ubuntu
-24.04. Use them when you start the engine on the host, for example with
-<code class="docutils literal notranslate"><span class="pre">wmx3-start-engine</span></code>. For DPDK, the host also needs the <code class="docutils literal notranslate"><span class="pre">dpdk</span></code> package
-for <code class="docutils literal notranslate"><span class="pre">dpdk-devbind.py</span></code>.</p>
 </div>
 <p>Set the driver configuration of the real-time network device (<code class="docutils literal notranslate"><span class="pre">[rtnd0]</span></code> for the first device) in
 <code class="docutils literal notranslate"><span class="pre">/opt/wmx3/platform/ethercat/PrtTcpip.ini</span></code>.</p>
@@ -728,8 +682,8 @@ dedicated <code class="docutils literal notranslate"><span class="pre">rt_*.ko</
 latency or jitter.</p>
 </div>
 <div class="sd-tab-set docutils">
-<input checked="checked" id="sd-tab-item-6" name="sd-tab-set-3" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-6">
+<input checked="checked" id="sd-tab-item-7" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-7">
 sock_raw</label><div class="sd-tab-content docutils">
 <p><code class="docutils literal notranslate"><span class="pre">ndd_sock_raw.so</span></code> sends and receives EtherCAT frames through a standard
 Linux <code class="docutils literal notranslate"><span class="pre">AF_PACKET</span></code> / <code class="docutils literal notranslate"><span class="pre">SOCK_RAW</span></code> socket, so the NIC keeps its normal
@@ -743,8 +697,8 @@ kernel driver and needs no extra setup.</p>
 </pre></div>
 </div>
 </div>
-<input id="sd-tab-item-7" name="sd-tab-set-3" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-7">
+<input id="sd-tab-item-8" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-8">
 af_xdp</label><div class="sd-tab-content docutils">
 <p><code class="docutils literal notranslate"><span class="pre">ndd_af_xdp.so</span></code> sends and receives EtherCAT frames through an AF_XDP
 socket (XSK), a kernel fast path: the NIC keeps its normal kernel driver,
@@ -771,8 +725,8 @@ to a single queue first:</p>
 </pre></div>
 </div>
 </div>
-<input id="sd-tab-item-8" name="sd-tab-set-3" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-8">
+<input id="sd-tab-item-9" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-9">
 dpdk</label><div class="sd-tab-content docutils">
 <p>DPDK bypasses the kernel network stack, so reserve hugepages and bind the
 NIC to a userspace driver <strong>before</strong> starting the WMX3 engine.</p>
@@ -811,8 +765,8 @@ engine node waits 5 seconds for this by default; see
 <code class="docutils literal notranslate"><span class="pre">communication_start_delay_sec</span></code> in
 <a class="reference internal" href="../api_reference/wmx_r2_package.html"><span class="doc">wmx_r2_package</span></a>.</p>
 </div>
-<input id="sd-tab-item-9" name="sd-tab-set-3" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-9">
+<input id="sd-tab-item-10" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-10">
 dedicated (rt_*.ko)</label><div class="sd-tab-content docutils">
 <p><code class="docutils literal notranslate"><span class="pre">rt_*.ko</span></code> is a real-time NIC kernel driver from
 <a class="reference external" href="https://github.com/movensys/wmx-nic-driver">wmx-nic-driver</a>. It takes
@@ -872,8 +826,8 @@ lspci<span class="w"> </span><span class="p">|</span><span class="w"> </span>gre
 <p>The driver is built against the headers of the running kernel. Select
 the tab that matches how your kernel was installed:</p>
 <div class="sd-tab-set docutils">
-<input checked="checked" id="sd-tab-item-11" name="sd-tab-set-4" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-11">
+<input checked="checked" id="sd-tab-item-12" name="sd-tab-set-4" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-12">
 Standard kernel</label><div class="sd-tab-content docutils">
 <p>The kernel was installed from a package (for example the
 PREEMPT_RT kernel from <a class="reference internal" href="computer_setup.html"><span class="doc">Computer Setup</span></a>). Run the setup
@@ -884,8 +838,8 @@ headers of the running kernel, and checks that they match
 </pre></div>
 </div>
 </div>
-<input id="sd-tab-item-12" name="sd-tab-set-4" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-12">
+<input id="sd-tab-item-13" name="sd-tab-set-4" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-13">
 Custom BSP + RT kernel</label><div class="sd-tab-content docutils">
 <p>The BSP and the RT kernel were patched and built on a <strong>host PC</strong>
 and then flashed to the IPC (for example Jetson). The setup script
@@ -1019,8 +973,8 @@ sudo<span class="w"> </span>rmmod<span class="w"> </span>rt_igc
 </pre></div>
 </div>
 </div>
-<input id="sd-tab-item-10" name="sd-tab-set-3" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-10">
+<input id="sd-tab-item-11" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-11">
 vnw</label><div class="sd-tab-content docutils">
 <p>The virtual-network driver needs no hardware and takes no transport keys.
 The engine reads its virtual slave list from the same section:</p>

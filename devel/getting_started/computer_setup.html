@@ -300,6 +300,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../integration/moveit2_integration.html">MoveIt2 Motion Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/cumotion_integration.html">Isaac cuMotion Accelerated Planning</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/nav2_integration.html">Nav2 Navigation (Mobile Base)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../integration/robot_option_integration.html">WMX3 Robot Option</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/custom_planner.html">Custom Planner Integration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/custom_application.html">Building Custom Applications</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../integration/intelligence_integration.html">Natural-Language and Vision Control (VLM / LLM)</a></li>
@@ -562,7 +563,8 @@ install the resulting <code class="docutils literal notranslate"><span class="pr
 <p><strong>Install build dependencies:</strong></p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>update
 sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>build-essential<span class="w"> </span>libncurses-dev<span class="w"> </span>bison<span class="w"> </span>flex<span class="w"> </span>libssl-dev<span class="w"> </span><span class="se">\</span>
-<span class="w">     </span>libelf-dev<span class="w"> </span>bc<span class="w"> </span>zstd<span class="w"> </span>kmod<span class="w"> </span>cpio<span class="w"> </span>rsync<span class="w"> </span>git<span class="w"> </span>wget<span class="w"> </span>gnupg2<span class="w"> </span>rt-tests<span class="w"> </span>stress-ng
+<span class="w">     </span>libelf-dev<span class="w"> </span>libdw-dev<span class="w"> </span>debhelper<span class="w"> </span>gawk<span class="w"> </span>bc<span class="w"> </span>zstd<span class="w"> </span>kmod<span class="w"> </span>cpio<span class="w"> </span>rsync<span class="w"> </span>git<span class="w"> </span>wget<span class="w"> </span><span class="se">\</span>
+<span class="w">     </span>gnupg2<span class="w"> </span>rt-tests<span class="w"> </span>stress-ng
 </pre></div>
 </div>
 <p><strong>Choose the kernel version:</strong></p>
@@ -575,6 +577,11 @@ preferably a longterm (LTS) one:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">KVER</span><span class="o">=</span><span class="m">6</span>.12.123
 </pre></div>
 </div>
+<p>Use the version exactly as kernel.org lists it, not the output of
+<code class="docutils literal notranslate"><span class="pre">uname</span> <span class="pre">-r</span></code>. Ubuntu’s <code class="docutils literal notranslate"><span class="pre">7.0.0-56-generic</span></code>, for example, is a
+distro version: kernel.org has no <code class="docutils literal notranslate"><span class="pre">7.0.0</span></code>, only <code class="docutils literal notranslate"><span class="pre">7.0</span></code> and
+<code class="docutils literal notranslate"><span class="pre">7.0.1</span></code> to <code class="docutils literal notranslate"><span class="pre">7.0.14</span></code>. <code class="docutils literal notranslate"><span class="pre">KVER</span></code> does not have to match the
+running kernel.</p>
 </div>
 <input id="sd-tab-item-7" name="sd-tab-set-2" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="kernel-rt-patch" for="sd-tab-item-7">
@@ -591,8 +598,8 @@ or list the patches for a kernel series (here 6.6):</p>
 </div>
 <p><strong>Fetch, verify, and extract the kernel:</strong></p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mkdir<span class="w"> </span>-p<span class="w"> </span>~/rt-build<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/rt-build
-wget<span class="w"> </span>-N<span class="w"> </span>https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.xz<span class="w"> </span><span class="se">\</span>
-<span class="w">        </span>https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.sign
+wget<span class="w"> </span>-N<span class="w"> </span>https://cdn.kernel.org/pub/linux/kernel/v<span class="si">${</span><span class="nv">KVER</span><span class="p">%%.*</span><span class="si">}</span>.x/linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.xz<span class="w"> </span><span class="se">\</span>
+<span class="w">        </span>https://cdn.kernel.org/pub/linux/kernel/v<span class="si">${</span><span class="nv">KVER</span><span class="p">%%.*</span><span class="si">}</span>.x/linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.sign
 gpg2<span class="w"> </span>--locate-keys<span class="w"> </span>torvalds@kernel.org<span class="w"> </span>gregkh@kernel.org
 xz<span class="w"> </span>-dk<span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.xz
 gpg2<span class="w"> </span>--verify<span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar.sign<span class="w"> </span>linux-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>.tar<span class="w">   </span><span class="c1"># "not certified" warning is normal</span>
@@ -639,9 +646,10 @@ grep<span class="w"> </span><span class="s1">'^CONFIG_PREEMPT_RT=y'</span><span 
 </pre></div>
 </div>
 <p><strong>Build and install the ``.deb`` packages, then reboot:</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>-j<span class="s2">"</span><span class="k">$(</span>nproc<span class="k">)</span><span class="s2">"</span><span class="w"> </span>bindeb-pkg
-sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span><span class="k">$(</span>ls<span class="w"> </span>../linux-image-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>*.deb<span class="w"> </span>../linux-headers-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>*.deb<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-v<span class="w"> </span>--<span class="w"> </span>-dbg<span class="k">)</span>
-sudo<span class="w"> </span>update-grub
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">KVER</span><span class="o">=</span><span class="k">$(</span>make<span class="w"> </span>-s<span class="w"> </span>kernelversion<span class="k">)</span><span class="w">   </span><span class="c1"># set again in case this is a new terminal</span>
+make<span class="w"> </span>-j<span class="s2">"</span><span class="k">$(</span>nproc<span class="k">)</span><span class="s2">"</span><span class="w"> </span>bindeb-pkg<span class="w"> </span><span class="o">&amp;&amp;</span>
+sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span><span class="k">$(</span>ls<span class="w"> </span>../linux-image-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>*.deb<span class="w"> </span>../linux-headers-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>*.deb<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-v<span class="w"> </span>--<span class="w"> </span>-dbg<span class="k">)</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+sudo<span class="w"> </span>update-grub<span class="w"> </span><span class="o">&amp;&amp;</span>
 sudo<span class="w"> </span>reboot
 </pre></div>
 </div>
@@ -734,8 +742,8 @@ ls<span class="w"> </span>-1<span class="w"> </span>~/linux-image-*preempt-rt*.d
 </pre></div>
 </div>
 <p><strong>Install (clean install/rollback) and reboot:</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span>../linux-image-*preempt-rt*.deb<span class="w"> </span>../linux-headers-*preempt-rt*.deb
-sudo<span class="w"> </span>update-grub
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span>../linux-image-*preempt-rt*.deb<span class="w"> </span>../linux-headers-*preempt-rt*.deb<span class="w"> </span><span class="o">&amp;&amp;</span>
+sudo<span class="w"> </span>update-grub<span class="w"> </span><span class="o">&amp;&amp;</span>
 sudo<span class="w"> </span>reboot
 </pre></div>
 </div>
