@@ -25,7 +25,7 @@ chip as the AI. Seeing, thinking and acting all happen on one chip. We call this
 WMX R2 is pure software. It runs on both x86-64 and arm64 chips with real-time
 Linux. You can use an industrial PC, a developer kit or even a laptop.
 
-.. figure:: /_static/images/WMX_R2_One_Chip.png
+.. figure:: /_static/images/WMX_R2_One_Chip_1.png
    :alt: WMX R2: One-Chip Physical AI
    :align: center
    :width: 100%
