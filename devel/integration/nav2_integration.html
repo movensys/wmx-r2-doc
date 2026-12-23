@@ -211,7 +211,7 @@ const runMermaid = async (rerun) => {
                                     // Apply zoom to the now-rendered diagram, matching
                                     // the decoration visible diagrams receive.
                                     if (true) {
-                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-e56aef89-a86e-4f57-b52b-e0c4a906991d], .mermaid[data-zoom-id=id-6764cfbe-bf8b-47fe-994b-fc696aa73511]").select(function() {
+                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-1c50e568-3d41-42f0-9e8a-9f71da3e08ef], .mermaid[data-zoom-id=id-7d681aae-c245-474c-988e-b8c1ccf57fbc]").select(function() {
                                             return this.querySelector("svg");
                                         }));
                                     }
@@ -237,7 +237,7 @@ const runMermaid = async (rerun) => {
     if (true) {
         const mermaids_to_add_zoom = 2 === -1 ? mermaids_active.length : 2;
         if(mermaids_to_add_zoom > 0) {
-            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-e56aef89-a86e-4f57-b52b-e0c4a906991d], .mermaid[data-zoom-id=id-6764cfbe-bf8b-47fe-994b-fc696aa73511]").select(function() {
+            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-1c50e568-3d41-42f0-9e8a-9f71da3e08ef], .mermaid[data-zoom-id=id-7d681aae-c245-474c-988e-b8c1ccf57fbc]").select(function() {
                 return this.querySelector("svg");
             });
             // Wait until every active (visible) diagram has rendered. Deferred
@@ -789,7 +789,7 @@ visuals with the real WMX runtime), and <strong>real</strong> base control.</p>
 <p>Velocity commands go down to the wheels, and wheel odometry comes back up so
 that Nav2 knows where the base is.</p>
 <figure class="align-default" id="id3">
-<pre data-zoom-id="id-e56aef89-a86e-4f57-b52b-e0c4a906991d" class="mermaid">
+<pre data-zoom-id="id-1c50e568-3d41-42f0-9e8a-9f71da3e08ef" class="mermaid">
         flowchart TB
     GOAL[&quot;Goal pose&lt;br/&gt;RViz or action&quot;]
     LIDAR[&quot;LiDAR scan&quot;]
@@ -901,7 +901,7 @@ simulation, <code class="docutils literal notranslate"><span class="pre">sim_bri
 <p>This is what happens inside the WMX R2 container. All motion goes through the
 <code class="docutils literal notranslate"><span class="pre">CoreMotion</span></code> class of the WMX3 C++ API.</p>
 <figure class="align-default" id="id5">
-<pre data-zoom-id="id-6764cfbe-bf8b-47fe-994b-fc696aa73511" class="mermaid">
+<pre data-zoom-id="id-7d681aae-c245-474c-988e-b8c1ccf57fbc" class="mermaid">
         flowchart TB
     subgraph START[&quot;1. Startup, once&quot;]
         ENG[&quot;wmx_engine_node&lt;br/&gt;CreateDevice()&lt;br/&gt;ImportAndSetAll()&lt;br/&gt;StartCommunication()&quot;]

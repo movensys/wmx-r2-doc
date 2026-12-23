@@ -558,13 +558,22 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 <input checked="checked" id="sd-tab-item-3" name="sd-tab-set-1" type="radio">
 <label class="sd-tab-label" for="sd-tab-item-3">
 General x86-64</label><div class="sd-tab-content docutils">
-<p>Build a PREEMPT_RT kernel from the kernel.org vanilla source, then
-install the resulting <code class="docutils literal notranslate"><span class="pre">.deb</span></code> packages.</p>
+<p>Build the kernel image once, then deploy the same image to every IPC of
+the same model:</p>
+<ul class="simple">
+<li><p><strong>Part A, build the image:</strong> once, on one computer. This can be the
+first IPC.</p></li>
+<li><p><strong>Part B, deploy the image:</strong> on every IPC. Nothing is compiled there.</p></li>
+</ul>
+<p>The image is a folder with two <code class="docutils literal notranslate"><span class="pre">.deb</span></code> packages, the kernel and its
+headers. Build it on the same Ubuntu release (22.04 or 24.04) that the IPCs
+run.</p>
+<p class="rubric">Part A: Build the image (once)</p>
 <p><strong>Install build dependencies:</strong></p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>update
 sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>build-essential<span class="w"> </span>libncurses-dev<span class="w"> </span>bison<span class="w"> </span>flex<span class="w"> </span>libssl-dev<span class="w"> </span><span class="se">\</span>
-<span class="w">     </span>libelf-dev<span class="w"> </span>libdw-dev<span class="w"> </span>debhelper<span class="w"> </span>gawk<span class="w"> </span>bc<span class="w"> </span>zstd<span class="w"> </span>kmod<span class="w"> </span>cpio<span class="w"> </span>rsync<span class="w"> </span>git<span class="w"> </span>wget<span class="w"> </span><span class="se">\</span>
-<span class="w">     </span>gnupg2<span class="w"> </span>rt-tests<span class="w"> </span>stress-ng
+<span class="w">     </span>libelf-dev<span class="w"> </span>libdw-dev<span class="w"> </span>debhelper<span class="w"> </span>gawk<span class="w"> </span>python3<span class="w"> </span>bc<span class="w"> </span>zstd<span class="w"> </span>kmod<span class="w"> </span>cpio<span class="w"> </span>rsync<span class="w"> </span>git<span class="w"> </span>wget<span class="w"> </span><span class="se">\</span>
+<span class="w">     </span>gnupg2
 </pre></div>
 </div>
 <p><strong>Choose the kernel version:</strong></p>
@@ -631,7 +640,9 @@ patch<span class="w"> </span>-p1<span class="w"> </span>&lt;<span class="w"> </s
 </div>
 </div>
 </div>
-<p><strong>Configure PREEMPT_RT:</strong></p>
+<p><strong>Configure PREEMPT_RT.</strong> This starts from the running Ubuntu kernel’s
+config. If you build on a different computer, run it with the stock Ubuntu
+kernel, whose config includes drivers for most hardware:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cp<span class="w"> </span>/boot/config-<span class="k">$(</span>uname<span class="w"> </span>-r<span class="k">)</span><span class="w"> </span>.config
 make<span class="w"> </span>olddefconfig
 scripts/config<span class="w"> </span>--enable<span class="w"> </span>EXPERT<span class="w">   </span><span class="c1"># PREEMPT_RT is hidden without it</span>
@@ -645,15 +656,55 @@ make<span class="w"> </span>olddefconfig
 grep<span class="w"> </span><span class="s1">'^CONFIG_PREEMPT_RT=y'</span><span class="w"> </span>.config<span class="w">   </span><span class="c1"># expect a match</span>
 </pre></div>
 </div>
-<p><strong>Build and install the ``.deb`` packages, then reboot:</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">KVER</span><span class="o">=</span><span class="k">$(</span>make<span class="w"> </span>-s<span class="w"> </span>kernelversion<span class="k">)</span><span class="w">   </span><span class="c1"># set again in case this is a new terminal</span>
-make<span class="w"> </span>-j<span class="s2">"</span><span class="k">$(</span>nproc<span class="k">)</span><span class="s2">"</span><span class="w"> </span>bindeb-pkg<span class="w"> </span><span class="o">&amp;&amp;</span>
-sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span><span class="k">$(</span>ls<span class="w"> </span>../linux-image-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>*.deb<span class="w"> </span>../linux-headers-<span class="si">${</span><span class="nv">KVER</span><span class="si">}</span>*.deb<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-v<span class="w"> </span>--<span class="w"> </span>-dbg<span class="k">)</span><span class="w"> </span><span class="o">&amp;&amp;</span>
-sudo<span class="w"> </span>update-grub<span class="w"> </span><span class="o">&amp;&amp;</span>
-sudo<span class="w"> </span>reboot
+<p><strong>Build the packages and collect them in one folder:</strong></p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>-j<span class="s2">"</span><span class="k">$(</span>nproc<span class="k">)</span><span class="s2">"</span><span class="w"> </span>bindeb-pkg<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="nv">KREL</span><span class="o">=</span><span class="k">$(</span>cat<span class="w"> </span>include/config/kernel.release<span class="k">)</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="nv">IMAGE</span><span class="o">=</span>~/rt-kernel-<span class="si">${</span><span class="nv">KREL</span><span class="si">}</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span><span class="s2">"</span><span class="nv">$IMAGE</span><span class="s2">"</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>rm<span class="w"> </span>-f<span class="w"> </span><span class="s2">"</span><span class="nv">$IMAGE</span><span class="s2">"</span>/*.deb<span class="w"> </span><span class="o">&amp;&amp;</span>
+cp<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>ls<span class="w"> </span>-t<span class="w"> </span>../linux-image-<span class="si">${</span><span class="nv">KREL</span><span class="si">}</span>_*.deb<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-1<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">   </span><span class="s2">"</span><span class="k">$(</span>ls<span class="w"> </span>-t<span class="w"> </span>../linux-headers-<span class="si">${</span><span class="nv">KREL</span><span class="si">}</span>_*.deb<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-1<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$IMAGE</span><span class="s2">"</span>/<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="o">(</span><span class="nb">cd</span><span class="w"> </span><span class="s2">"</span><span class="nv">$IMAGE</span><span class="s2">"</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sha256sum<span class="w"> </span>*.deb<span class="w"> </span>&gt;<span class="w"> </span>SHA256SUMS<span class="o">)</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+ls<span class="w"> </span>-lh<span class="w"> </span><span class="s2">"</span><span class="nv">$IMAGE</span><span class="s2">"</span>
 </pre></div>
 </div>
-<p>After the reboot, <code class="docutils literal notranslate"><span class="pre">uname</span> <span class="pre">-v</span></code> contains <code class="docutils literal notranslate"><span class="pre">PREEMPT_RT</span></code>.</p>
+<p>The folder, for example <code class="docutils literal notranslate"><span class="pre">~/rt-kernel-6.12.123-rt</span></code>, is your image. Keep a
+copy of it, so that you never have to build it again for this model.</p>
+<p class="rubric">Part B: Deploy the image (every IPC)</p>
+<p><strong>Copy the folder to the IPC</strong>, over the network or with a USB drive. Skip
+this on the computer that built it:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scp<span class="w"> </span>-r<span class="w"> </span>~/rt-kernel-6.12.123-rt<span class="w"> </span>&lt;user&gt;@&lt;ipc-address&gt;:~/
+</pre></div>
+</div>
+<p><strong>On the IPC, check and install the image.</strong> Set <code class="docutils literal notranslate"><span class="pre">KREL</span></code> to the version in
+the folder name:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">KREL</span><span class="o">=</span><span class="m">6</span>.12.123-rt
+<span class="nb">cd</span><span class="w"> </span>~/rt-kernel-<span class="si">${</span><span class="nv">KREL</span><span class="si">}</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+sha256sum<span class="w"> </span>-c<span class="w"> </span>SHA256SUMS<span class="w"> </span><span class="o">&amp;&amp;</span>
+sudo<span class="w"> </span>apt<span class="w"> </span>update<span class="w"> </span><span class="o">&amp;&amp;</span>
+sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>./linux-image-<span class="si">${</span><span class="nv">KREL</span><span class="si">}</span>_*.deb<span class="w"> </span>./linux-headers-<span class="si">${</span><span class="nv">KREL</span><span class="si">}</span>_*.deb<span class="w"> </span><span class="se">\</span>
+<span class="w">     </span>rt-tests<span class="w"> </span>stress-ng
+</pre></div>
+</div>
+<p><strong>Make it the default kernel, then reboot.</strong> Without this, GRUB starts the
+kernel with the highest version number, which can be Ubuntu’s own kernel:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">ROOT</span><span class="o">=</span><span class="k">$(</span>findmnt<span class="w"> </span>-no<span class="w"> </span>UUID<span class="w"> </span>/<span class="k">)</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"GRUB_DEFAULT=\"gnulinux-advanced-</span><span class="si">${</span><span class="nv">ROOT</span><span class="si">}</span><span class="s2">&gt;gnulinux-</span><span class="si">${</span><span class="nv">KREL</span><span class="si">}</span><span class="s2">-advanced-</span><span class="si">${</span><span class="nv">ROOT</span><span class="si">}</span><span class="s2">\""</span><span class="w"> </span><span class="p">|</span>
+<span class="w">     </span>sudo<span class="w"> </span>tee<span class="w"> </span>/etc/default/grub.d/99-rt-kernel.cfg
+sudo<span class="w"> </span>update-grub<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>reboot
+</pre></div>
+</div>
+<p>After the reboot, <code class="docutils literal notranslate"><span class="pre">uname</span> <span class="pre">-r</span></code> shows <code class="docutils literal notranslate"><span class="pre">KREL</span></code> and <code class="docutils literal notranslate"><span class="pre">uname</span> <span class="pre">-v</span></code> contains
+<code class="docutils literal notranslate"><span class="pre">PREEMPT_RT</span></code>.</p>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<ul class="simple">
+<li><p>Finish one IPC first, including <a class="reference internal" href="#computer-setup-verify"><span class="std std-ref">the latency test</span></a>, before you deploy to the others.</p></li>
+<li><p>Disable <strong>Secure Boot</strong> on every IPC. The image is not signed.</p></li>
+<li><p>The image holds only the kernel. BIOS settings, the NVIDIA driver
+below, and the core isolation and network card setup in
+<a class="reference internal" href="install_wmx_runtime.html"><span class="doc">Install WMX Runtime</span></a> are done on each IPC.</p></li>
+</ul>
+</div>
 <details class="sd-sphinx-override sd-dropdown sd-card sd-mb-3 sd-fade-in-slide-down">
 <summary class="sd-summary-title sd-card-header">
 <span class="sd-summary-text">Fix the NVIDIA GPU driver (only if the target has an NVIDIA GPU)</span><span class="sd-summary-state-marker sd-summary-chevron-right"><svg version="1.1" width="1.5em" height="1.5em" class="sd-octicon sd-octicon-chevron-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.72 18.78a.75.75 0 0 1 0-1.06L14.44 12 8.72 6.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l6.25 6.25a.75.75 0 0 1 0 1.06l-6.25 6.25a.75.75 0 0 1-1.06 0Z"></path></svg></span></summary><div class="sd-summary-content sd-card-body docutils">
@@ -664,7 +715,7 @@ Rebuild the driver through DKMS with that check bypassed
 (<code class="docutils literal notranslate"><span class="pre">IGNORE_PREEMPT_RT_PRESENCE=1</span></code>). Do this while booted into the RT
 kernel, so <code class="docutils literal notranslate"><span class="pre">uname</span> <span class="pre">-r</span></code> reports it.</p>
 <p class="sd-card-text">Install DKMS, the open NVIDIA driver (<code class="docutils literal notranslate"><span class="pre">-open</span></code>), and confirm the RT
-kernel headers installed with the <code class="docutils literal notranslate"><span class="pre">.deb</span></code> packages above are present:</p>
+kernel headers installed from the image above are present:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>dkms
 sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>nvidia-driver-580-open<span class="w">   </span><span class="c1"># open kernel modules</span>
 ls<span class="w"> </span>/lib/modules/<span class="k">$(</span>uname<span class="w"> </span>-r<span class="k">)</span>/build<span class="w">            </span><span class="c1"># headers for the running RT kernel</span>
@@ -786,9 +837,8 @@ sudo<span class="w"> </span>/usr/sbin/nvpmodel<span class="w"> </span>-m<span cl
 <section id="verify-the-real-time-install">
 <span id="computer-setup-verify"></span><h2>3. Verify the real-time install<a class="headerlink" href="#verify-the-real-time-install" title="Link to this heading">#</a></h2>
 <p>Confirm the RT kernel is running, then run <code class="docutils literal notranslate"><span class="pre">cyclictest</span></code> to measure worst-case
-latency. <code class="docutils literal notranslate"><span class="pre">rt-tests</span></code> was installed with the build dependencies above; on
-targets where it is not present, install it with:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>rt-tests
+latency. If <code class="docutils literal notranslate"><span class="pre">cyclictest</span></code> or <code class="docutils literal notranslate"><span class="pre">stress-ng</span></code> is missing, install them with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>rt-tests<span class="w"> </span>stress-ng
 </pre></div>
 </div>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uname<span class="w"> </span>-r<span class="w">                  </span><span class="c1"># RT kernel version (e.g. 6.15.0-rt2, or the Jetson L4T RT build)</span>
