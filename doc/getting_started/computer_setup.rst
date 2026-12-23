@@ -294,6 +294,38 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
          sudo apt install -y ./linux-image-${KREL}_*.deb ./linux-headers-${KREL}_*.deb \
               rt-tests stress-ng
 
+      **Check Secure Boot.** The image is not signed, so it does not start while
+      Secure Boot is enforced:
+
+      .. code-block:: bash
+
+         mokutil --sb-state
+
+      If it prints ``SecureBoot disabled``, or says the system doesn't support
+      Secure Boot, continue with the next step. If it prints only
+      ``SecureBoot enabled``, turn off the check from the terminal:
+
+      .. code-block:: bash
+
+         sudo mokutil --disable-validation   # choose a one-time password, 8 to 16 characters
+
+      This takes effect at the next reboot, which is part of the next step. It
+      needs a monitor and keyboard on the IPC, not SSH. At the blue
+      **MOK management** screen:
+
+      #. Press any key within 10 seconds.
+      #. Select **Change Secure Boot state**.
+      #. Enter the password characters it asks for, for example "character 3".
+      #. Select **Yes**, then **Reboot**.
+
+      ``mokutil --sb-state`` then also prints ``SecureBoot validation is disabled
+      in shim``. The BIOS setting itself stays enabled, which is fine. If you
+      missed the screen, run the command and reboot again. To turn the check back
+      on later, use ``sudo mokutil --enable-validation``.
+
+      To disable Secure Boot in the BIOS instead, open the BIOS from the terminal
+      with ``sudo systemctl reboot --firmware-setup``.
+
       **Make it the default kernel, then reboot.** Without this, GRUB starts the
       kernel with the highest version number, which can be Ubuntu's own kernel:
 
@@ -311,7 +343,8 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 
          - Finish one IPC first, including :ref:`the latency test
            <computer-setup-verify>`, before you deploy to the others.
-         - Disable **Secure Boot** on every IPC. The image is not signed.
+         - Check **Secure Boot** on every IPC. The setting is not part of the
+           image.
          - The image holds only the kernel. BIOS settings, the NVIDIA driver
            below, and the core isolation and network card setup in
            :doc:`install_wmx_runtime` are done on each IPC.
