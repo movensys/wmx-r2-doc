@@ -153,7 +153,8 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 
          sudo apt update
          sudo apt install -y build-essential libncurses-dev bison flex libssl-dev \
-              libelf-dev bc zstd kmod cpio rsync git wget gnupg2 rt-tests stress-ng
+              libelf-dev libdw-dev debhelper gawk bc zstd kmod cpio rsync git wget \
+              gnupg2 rt-tests stress-ng
 
       **Choose the kernel version:**
 
@@ -168,6 +169,12 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
             .. code-block:: bash
 
                export KVER=6.12.123
+
+            Use the version exactly as kernel.org lists it, not the output of
+            ``uname -r``. Ubuntu's ``7.0.0-56-generic``, for example, is a
+            distro version: kernel.org has no ``7.0.0``, only ``7.0`` and
+            ``7.0.1`` to ``7.0.14``. ``KVER`` does not have to match the
+            running kernel.
 
          .. tab-item:: Kernel < 6.12
             :sync: kernel-rt-patch
@@ -187,8 +194,8 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
       .. code-block:: bash
 
          mkdir -p ~/rt-build && cd ~/rt-build
-         wget -N https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${KVER}.tar.xz \
-                 https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${KVER}.tar.sign
+         wget -N https://cdn.kernel.org/pub/linux/kernel/v${KVER%%.*}.x/linux-${KVER}.tar.xz \
+                 https://cdn.kernel.org/pub/linux/kernel/v${KVER%%.*}.x/linux-${KVER}.tar.sign
          gpg2 --locate-keys torvalds@kernel.org gregkh@kernel.org
          xz -dk linux-${KVER}.tar.xz
          gpg2 --verify linux-${KVER}.tar.sign linux-${KVER}.tar   # "not certified" warning is normal
@@ -242,9 +249,10 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 
       .. code-block:: bash
 
-         make -j"$(nproc)" bindeb-pkg
-         sudo dpkg -i $(ls ../linux-image-${KVER}*.deb ../linux-headers-${KVER}*.deb | grep -v -- -dbg)
-         sudo update-grub
+         KVER=$(make -s kernelversion)   # set again in case this is a new terminal
+         make -j"$(nproc)" bindeb-pkg &&
+         sudo dpkg -i $(ls ../linux-image-${KVER}*.deb ../linux-headers-${KVER}*.deb | grep -v -- -dbg) &&
+         sudo update-grub &&
          sudo reboot
 
       After the reboot, ``uname -v`` contains ``PREEMPT_RT``.
@@ -355,8 +363,8 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 
       .. code-block:: bash
 
-         sudo dpkg -i ../linux-image-*preempt-rt*.deb ../linux-headers-*preempt-rt*.deb
-         sudo update-grub
+         sudo dpkg -i ../linux-image-*preempt-rt*.deb ../linux-headers-*preempt-rt*.deb &&
+         sudo update-grub &&
          sudo reboot
 
       **Install the AI/accelerator stack** — once the RT kernel has booted,

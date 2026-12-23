@@ -1,9 +1,9 @@
 Integration Scenarios
 =====================
 
-WMX R2 supports motion-planning backends for both robot arms (MoveIt2, Isaac
-cuMotion) and mobile bases (Nav2), and can be extended with custom planners and
-standalone applications.
+WMX R2 works with motion planners for robot arms (MoveIt2, Isaac cuMotion) and
+mobile bases (Nav2). It can also move an arm with no planner at all (WMX3 Robot
+Option), and you can connect your own planner or application.
 
 .. rubric:: Planning Backend Selection
 
@@ -19,32 +19,27 @@ then follow the corresponding guide.
        START([" What do I need? "])
 
        Q0{{"Robot arm or<br/>mobile base?"}}
-       Q1{{"NVIDIA GPU with<br/>CUDA available?"}}
-       Q2{{"Need vision / 3D<br/>obstacle avoidance?"}}
-       Q3{{"Custom planning<br/>algorithm?"}}
-       Q4{{"Standalone<br/>ROS2 app?"}}
+       Q1{{"Who plans<br/>the motion?"}}
+       Q2{{"NVIDIA GPU, and<br/>GPU planning or Nvblox<br/>obstacle avoidance?"}}
 
        R_NAV["**Nav2**<br/><br/>Mobile base<br/>Path planning · AMCL"]
-       R_MV["**MoveIt2**<br/><br/>OMPL · CHOMP · Pilz<br/>Any hardware"]
-       R_CU["**Isaac cuMotion**<br/><br/>GPU-accelerated<br/>AprilTag · NvBlox"]
-       R_CP["**Custom Planner**<br/><br/>Your own algorithm<br/>MoveIt2 plugin API"]
-       R_CA["**Custom App**<br/><br/>WMX services direct<br/>No MoveIt2 needed"]
+       R_MV["**MoveIt2**<br/><br/>OMPL · CHOMP · Pilz<br/>MoveIt Servo · any hardware"]
+       R_CU["**Isaac cuMotion**<br/><br/>GPU-accelerated<br/>AprilTag · Nvblox"]
+       R_CP["**Custom Planner**<br/><br/>Your own algorithm<br/>FollowJointTrajectory"]
+       R_CA["**Custom App**<br/><br/>WMX services direct<br/>Single-axis moves"]
+       R_RO["**Robot Option**<br/><br/>PTP and straight line<br/>No planner container"]
 
        START --> Q0
        Q0 -->|"Mobile base"| R_NAV
        Q0 -->|"Robot arm"| Q1
 
-       Q1 -->|"Yes"| Q2
-       Q1 -->|"No"| Q3
+       Q1 -->|"A ROS 2 planner"| Q2
+       Q1 -->|"My own planner"| R_CP
+       Q1 -->|"The WMX engine"| R_RO
+       Q1 -->|"Nobody, I move<br/>single axes"| R_CA
 
        Q2 -->|"Yes"| R_CU
        Q2 -->|"No"| R_MV
-
-       Q3 -->|"Yes"| R_CP
-       Q3 -->|"No"| Q4
-
-       Q4 -->|"Yes"| R_CA
-       Q4 -->|"No"| R_MV
 
        classDef startNode fill:#0f172a,stroke:#334155,stroke-width:3px,color:#fff,font-weight:bold
        classDef question fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f,font-weight:bold
@@ -53,39 +48,100 @@ then follow the corresponding guide.
        classDef custom fill:#ea580c,stroke:#c2410c,stroke-width:2px,color:#fff
        classDef customapp fill:#7c3aed,stroke:#6d28d9,stroke-width:2px,color:#fff
        classDef nav fill:#0d9488,stroke:#0f766e,stroke-width:2px,color:#fff
+       classDef robotoption fill:#be185d,stroke:#9d174d,stroke-width:2px,color:#fff
 
        class START startNode
-       class Q0,Q1,Q2,Q3,Q4 question
+       class Q0,Q1,Q2 question
        class R_NAV nav
        class R_MV moveit
        class R_CU cumotion
        class R_CP custom
        class R_CA customapp
-
-       linkStyle 0 stroke:#475569,stroke-width:2px
-       linkStyle 1 stroke:#0d9488,stroke-width:2px
-       linkStyle 2 stroke:#475569,stroke-width:2px
-       linkStyle 3 stroke:#16a34a,stroke-width:2px
-       linkStyle 4 stroke:#ef4444,stroke-width:2px
-       linkStyle 5 stroke:#16a34a,stroke-width:2px
-       linkStyle 6 stroke:#ef4444,stroke-width:2px
-       linkStyle 7 stroke:#16a34a,stroke-width:2px
-       linkStyle 8 stroke:#ef4444,stroke-width:2px
-       linkStyle 9 stroke:#16a34a,stroke-width:2px
-       linkStyle 10 stroke:#ef4444,stroke-width:2px
+       class R_RO robotoption
 
 Available integrations:
 
-- **MoveIt2** -- Standard ROS2 motion planning via ``FollowJointTrajectory``
-- **Isaac cuMotion** -- NVIDIA GPU-accelerated collision-aware planning
-- **Nav2** -- ROS2 navigation for differential-drive mobile bases, executed on
-  the wheels via ``/cmd_vel_safe``
-- **Custom Planner** -- Integrate your own planning algorithm
-- **Custom Application** -- Build standalone ROS2 apps using WMX services
-- **Natural-Language and Vision Control** -- drive the robot with a VLM/LLM
-  through a FastAPI service (an application layer on top of MoveIt2)
+- :doc:`MoveIt2 <moveit2_integration>` -- standard ROS 2 motion planning through
+  ``FollowJointTrajectory``, plus live jogging with MoveIt Servo
+- :doc:`Isaac cuMotion <cumotion_integration>` -- GPU-accelerated,
+  collision-aware planning on NVIDIA
+- :doc:`Nav2 <nav2_integration>` -- navigation for differential-drive bases,
+  executed on the wheels through ``/cmd_vel_safe``
+- :doc:`Robot Option <robot_option_integration>` -- the WMX engine solves
+  the kinematics and runs PTP and straight-line moves from ``/wmx/robot/*``
+  service calls
+- :doc:`Custom Planner <custom_planner>` -- send trajectories, or a live stream
+  of joint targets, from your own algorithm
+- :doc:`Custom Application <custom_application>` -- build ROS 2 apps on the WMX
+  R2 actions, services and topics
+- :doc:`Natural-Language and Vision Control <intelligence_integration>` -- drive
+  the robot with a VLM/LLM through a FastAPI service, on top of MoveIt2
 
-Either arm route can also run through ``ros2_control``: the
+.. rubric:: What runs in each mode
+
+The planner side is the same in every mode. What changes is who moves the
+joints:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 45 35
+
+   * - Mode
+     - Who executes the motion
+     - ``use_sim_time``
+   * - Simulation
+     - ``sim_bridge``, from the manipulator or navigation container. WMX R2 is
+       not started.
+     - ``true``
+   * - HIL
+     - WMX R2 on the WMX3 simulation platform. ``sim_bridge`` is not started.
+     - ``true``
+   * - Real
+     - WMX R2 on the EtherCAT platform. ``sim_bridge`` is not started.
+     - ``false``
+
+.. important::
+
+   Never run ``sim_bridge`` and WMX R2 together. Both take the same motion
+   commands.
+
+.. rubric:: Configuration files shipped per arm
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 20 20 18 18
+
+   * - Model
+     - MoveIt2 and cuMotion
+     - Nvblox obstacle avoidance
+     - Robot Option
+     - Gripper
+   * - ``dobot_cr3a``
+     - Yes
+     - Yes
+     - Yes
+     - Yes
+   * - ``dobot_cr5a``
+     - Yes
+     - --
+     - --
+     - --
+   * - ``ovr6048k1-v``
+     - Yes
+     - --
+     - Yes
+     - --
+   * - ``nachi_mz07``
+     - Yes
+     - --
+     - Yes
+     - --
+
+The table shows which files exist, not what was tested on hardware. For that,
+see :doc:`../try_your_robot/validated_hardware`. The mobile base is
+``diffbot``.
+
+The MoveIt2, cuMotion and Nav2 routes can also run through ``ros2_control``: the
 ``wmx_r2_control/WmxSystemHardware`` plugin exposes WMX3 axes to the standard
 ``controller_manager``. See :doc:`../api_reference/wmx_r2_control`.
 
@@ -95,6 +151,7 @@ Either arm route can also run through ``ros2_control``: the
    moveit2_integration
    cumotion_integration
    nav2_integration
+   robot_option_integration
    custom_planner
    custom_application
    intelligence_integration
