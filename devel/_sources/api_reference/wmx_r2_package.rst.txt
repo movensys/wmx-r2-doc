@@ -544,9 +544,7 @@ stream is open or stopping, it publishes ``true`` on
 
    ``cubic`` uses the joint velocities in Servo's output, so set
    ``publish_joint_velocities: true`` in ``servo.yaml``. The shipped
-   ``movensys-manipulator`` configs for the CR3A, CR5A and Nachi MZ07LF do
-   this. The OVR6048K1-V config still has ``false``; set it to ``true`` before
-   you use Servo on that arm.
+   ``movensys-manipulator`` configs do this for all four arms.
 
 gripper_controller
 ^^^^^^^^^^^^^^^^^^

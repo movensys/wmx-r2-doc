@@ -486,8 +486,6 @@ runtime.</p></td>
 <li><p><strong>OVR6048K1-V and Nachi MZ07LF:</strong> the shipped <code class="docutils literal notranslate"><span class="pre">wmx-r2</span></code> configs still use the
 old <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> keys, so MoveIt Servo does not move these
 arms. Planned motion is not affected. See <a class="reference internal" href="api_reference/wmx_r2_package.html"><span class="doc">wmx_r2_package</span></a>.</p></li>
-<li><p><strong>OVR6048K1-V:</strong> the shipped <code class="docutils literal notranslate"><span class="pre">servo.yaml</span></code> does not send joint velocities and
-has the old, higher speed scale. See <a class="reference internal" href="try_your_robot/first_motion.html"><span class="doc">First Motion on Hardware</span></a>.</p></li>
 <li><p><strong>Humble:</strong> the AF_XDP and DPDK drivers do not work in the Humble container,
 because Ubuntu 22.04 does not have the libraries they need. Use <code class="docutils literal notranslate"><span class="pre">sock_raw</span></code>
 or a dedicated <code class="docutils literal notranslate"><span class="pre">rt_*.ko</span></code> driver. See

@@ -21,7 +21,7 @@
         <mxCell id="d21y8DsIsaZPVJZqbn7h-25" parent="d21y8DsIsaZPVJZqbn7h-34" style="shape=ext;double=1;rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;glass=0;sketch=1;curveFitting=1;jiggle=2;" value="&lt;font style=&quot;font-size: 16px;&quot;&gt;&lt;b style=&quot;&quot;&gt;MoveIt2&amp;nbsp;&lt;/b&gt;&lt;/font&gt;&lt;div&gt;&lt;font style=&quot;font-size: 16px;&quot;&gt;&lt;b style=&quot;&quot;&gt;RViz2&lt;/b&gt;&lt;/font&gt;&lt;/div&gt;" vertex="1">
           <mxGeometry height="80" width="150" x="287.5" y="45" as="geometry" />
         </mxCell>
-        <mxCell id="acd9z6QOcjjqrvEydww3-51" parent="d21y8DsIsaZPVJZqbn7h-34" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;rotation=-90;" value="&lt;span style=&quot;font-size: 17px;&quot;&gt;&lt;b&gt;Externel Clients&lt;/b&gt;&lt;/span&gt;" vertex="1">
+        <mxCell id="acd9z6QOcjjqrvEydww3-51" parent="d21y8DsIsaZPVJZqbn7h-34" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;rotation=-90;" value="&lt;span style=&quot;font-size: 17px;&quot;&gt;&lt;b&gt;External Clients&lt;/b&gt;&lt;/span&gt;" vertex="1">
           <mxGeometry height="30" width="217.39130434782606" x="-86.95652173913044" y="70" as="geometry" />
         </mxCell>
         <mxCell id="acd9z6QOcjjqrvEydww3-10" edge="1" parent="1" source="uFTm1InnqQD4TnxsYY1I-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;strokeWidth=2;" target="d21y8DsIsaZPVJZqbn7h-1">

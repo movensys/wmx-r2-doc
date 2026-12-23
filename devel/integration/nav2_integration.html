@@ -211,7 +211,7 @@ const runMermaid = async (rerun) => {
                                     // Apply zoom to the now-rendered diagram, matching
                                     // the decoration visible diagrams receive.
                                     if (true) {
-                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-b38c819c-33f2-41ba-8f8c-24f7b27b843d]").select(function() {
+                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-9c13927b-0f9f-4687-a491-d950264617bf]").select(function() {
                                             return this.querySelector("svg");
                                         }));
                                     }
@@ -237,7 +237,7 @@ const runMermaid = async (rerun) => {
     if (true) {
         const mermaids_to_add_zoom = 1 === -1 ? mermaids_active.length : 1;
         if(mermaids_to_add_zoom > 0) {
-            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-b38c819c-33f2-41ba-8f8c-24f7b27b843d]").select(function() {
+            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-9c13927b-0f9f-4687-a491-d950264617bf]").select(function() {
                 return this.querySelector("svg");
             });
             // Wait until every active (visible) diagram has rendered. Deferred
@@ -786,7 +786,7 @@ visuals with the real WMX runtime), and <strong>real</strong> base control.</p>
 <section id="architecture">
 <h2>Architecture<a class="headerlink" href="#architecture" title="Link to this heading">#</a></h2>
 <figure class="align-default" id="id3">
-<pre data-zoom-id="id-b38c819c-33f2-41ba-8f8c-24f7b27b843d" class="mermaid">
+<pre data-zoom-id="id-9c13927b-0f9f-4687-a491-d950264617bf" class="mermaid">
         flowchart LR
     GOAL[&quot;Goal pose&lt;br/&gt;(RViz / action)&quot;]
     NAV2[&quot;Nav2 servers&lt;br/&gt;planner · controller · BT&quot;]

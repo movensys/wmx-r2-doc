@@ -252,16 +252,9 @@ rather than per command. Use the ``/wmx/axes/start_mov`` procedure
 above for stages 4A and 4B, and keyboard jogging afterwards.
 
 The key mappings are in :ref:`keyboard-jogging`. The quantities that matter
-for safety are below, as configured for the CR3A, CR5A and Nachi MZ07LF in
+for safety are below, as configured for all four arms in
 ``movensys_manipulator_moveit_config/config/<robot>/servo.yaml`` and in
 ``keyboard_teleop``.
-
-.. warning::
-
-   The OVR6048K1-V ``servo.yaml`` has a higher speed scale
-   (``scale.linear`` = 0.4 m/s, ``scale.rotational`` = 0.8 rad/s) and
-   ``publish_joint_velocities: false``. Set these three values as in the table
-   below before you jog that arm.
 
 .. list-table:: Jog speeds and steps
    :header-rows: 1
