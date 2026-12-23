@@ -144,8 +144,18 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 
    .. tab-item:: General x86-64
 
-      Build a PREEMPT_RT kernel from the kernel.org vanilla source, then
-      install the resulting ``.deb`` packages.
+      Build the kernel image once, then deploy the same image to every IPC of
+      the same model:
+
+      - **Part A, build the image:** once, on one computer. This can be the
+        first IPC.
+      - **Part B, deploy the image:** on every IPC. Nothing is compiled there.
+
+      The image is a folder with two ``.deb`` packages, the kernel and its
+      headers. Build it on the same Ubuntu release (22.04 or 24.04) that the IPCs
+      run.
+
+      .. rubric:: Part A: Build the image (once)
 
       **Install build dependencies:**
 
@@ -153,8 +163,8 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 
          sudo apt update
          sudo apt install -y build-essential libncurses-dev bison flex libssl-dev \
-              libelf-dev libdw-dev debhelper gawk bc zstd kmod cpio rsync git wget \
-              gnupg2 rt-tests stress-ng
+              libelf-dev libdw-dev debhelper gawk python3 bc zstd kmod cpio rsync git wget \
+              gnupg2
 
       **Choose the kernel version:**
 
@@ -229,7 +239,9 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
                gpg2 --verify ../patch-${KVER}-${RTVER}.patch.sign ../patch-${KVER}-${RTVER}.patch
                patch -p1 < ../patch-${KVER}-${RTVER}.patch
 
-      **Configure PREEMPT_RT:**
+      **Configure PREEMPT_RT.** This starts from the running Ubuntu kernel's
+      config. If you build on a different computer, run it with the stock Ubuntu
+      kernel, whose config includes drivers for most hardware:
 
       .. code-block:: bash
 
@@ -245,17 +257,64 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
          make olddefconfig
          grep '^CONFIG_PREEMPT_RT=y' .config   # expect a match
 
-      **Build and install the ``.deb`` packages, then reboot:**
+      **Build the packages and collect them in one folder:**
 
       .. code-block:: bash
 
-         KVER=$(make -s kernelversion)   # set again in case this is a new terminal
          make -j"$(nproc)" bindeb-pkg &&
-         sudo dpkg -i $(ls ../linux-image-${KVER}*.deb ../linux-headers-${KVER}*.deb | grep -v -- -dbg) &&
-         sudo update-grub &&
-         sudo reboot
+         KREL=$(cat include/config/kernel.release) &&
+         IMAGE=~/rt-kernel-${KREL} &&
+         mkdir -p "$IMAGE" && rm -f "$IMAGE"/*.deb &&
+         cp "$(ls -t ../linux-image-${KREL}_*.deb | head -1)" \
+            "$(ls -t ../linux-headers-${KREL}_*.deb | head -1)" "$IMAGE"/ &&
+         (cd "$IMAGE" && sha256sum *.deb > SHA256SUMS) &&
+         ls -lh "$IMAGE"
 
-      After the reboot, ``uname -v`` contains ``PREEMPT_RT``.
+      The folder, for example ``~/rt-kernel-6.12.123-rt``, is your image. Keep a
+      copy of it, so that you never have to build it again for this model.
+
+      .. rubric:: Part B: Deploy the image (every IPC)
+
+      **Copy the folder to the IPC**, over the network or with a USB drive. Skip
+      this on the computer that built it:
+
+      .. code-block:: bash
+
+         scp -r ~/rt-kernel-6.12.123-rt <user>@<ipc-address>:~/
+
+      **On the IPC, check and install the image.** Set ``KREL`` to the version in
+      the folder name:
+
+      .. code-block:: bash
+
+         export KREL=6.12.123-rt
+         cd ~/rt-kernel-${KREL} &&
+         sha256sum -c SHA256SUMS &&
+         sudo apt update &&
+         sudo apt install -y ./linux-image-${KREL}_*.deb ./linux-headers-${KREL}_*.deb \
+              rt-tests stress-ng
+
+      **Make it the default kernel, then reboot.** Without this, GRUB starts the
+      kernel with the highest version number, which can be Ubuntu's own kernel:
+
+      .. code-block:: bash
+
+         ROOT=$(findmnt -no UUID /)
+         echo "GRUB_DEFAULT=\"gnulinux-advanced-${ROOT}>gnulinux-${KREL}-advanced-${ROOT}\"" |
+              sudo tee /etc/default/grub.d/99-rt-kernel.cfg
+         sudo update-grub && sudo reboot
+
+      After the reboot, ``uname -r`` shows ``KREL`` and ``uname -v`` contains
+      ``PREEMPT_RT``.
+
+      .. important::
+
+         - Finish one IPC first, including :ref:`the latency test
+           <computer-setup-verify>`, before you deploy to the others.
+         - Disable **Secure Boot** on every IPC. The image is not signed.
+         - The image holds only the kernel. BIOS settings, the NVIDIA driver
+           below, and the core isolation and network card setup in
+           :doc:`install_wmx_runtime` are done on each IPC.
 
       .. dropdown:: Fix the NVIDIA GPU driver (only if the target has an NVIDIA GPU)
          :animate: fade-in-slide-down
@@ -268,7 +327,7 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
          kernel, so ``uname -r`` reports it.
 
          Install DKMS, the open NVIDIA driver (``-open``), and confirm the RT
-         kernel headers installed with the ``.deb`` packages above are present:
+         kernel headers installed from the image above are present:
 
          .. code-block:: bash
 
@@ -412,12 +471,11 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 -------------------------------
 
 Confirm the RT kernel is running, then run ``cyclictest`` to measure worst-case
-latency. ``rt-tests`` was installed with the build dependencies above; on
-targets where it is not present, install it with:
+latency. If ``cyclictest`` or ``stress-ng`` is missing, install them with:
 
 .. code-block:: bash
 
-   sudo apt install -y rt-tests
+   sudo apt install -y rt-tests stress-ng
 
 .. code-block:: bash
 
