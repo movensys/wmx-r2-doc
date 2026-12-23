@@ -685,6 +685,32 @@ sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> <
 <span class="w">     </span>rt-tests<span class="w"> </span>stress-ng
 </pre></div>
 </div>
+<p><strong>Check Secure Boot.</strong> The image is not signed, so it does not start while
+Secure Boot is enforced:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mokutil<span class="w"> </span>--sb-state
+</pre></div>
+</div>
+<p>If it prints <code class="docutils literal notranslate"><span class="pre">SecureBoot</span> <span class="pre">disabled</span></code>, or says the system doesn’t support
+Secure Boot, continue with the next step. If it prints only
+<code class="docutils literal notranslate"><span class="pre">SecureBoot</span> <span class="pre">enabled</span></code>, turn off the check from the terminal:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>mokutil<span class="w"> </span>--disable-validation<span class="w">   </span><span class="c1"># choose a one-time password, 8 to 16 characters</span>
+</pre></div>
+</div>
+<p>This takes effect at the next reboot, which is part of the next step. It
+needs a monitor and keyboard on the IPC, not SSH. At the blue
+<strong>MOK management</strong> screen:</p>
+<ol class="arabic simple">
+<li><p>Press any key within 10 seconds.</p></li>
+<li><p>Select <strong>Change Secure Boot state</strong>.</p></li>
+<li><p>Enter the password characters it asks for, for example “character 3”.</p></li>
+<li><p>Select <strong>Yes</strong>, then <strong>Reboot</strong>.</p></li>
+</ol>
+<p><code class="docutils literal notranslate"><span class="pre">mokutil</span> <span class="pre">--sb-state</span></code> then also prints <code class="docutils literal notranslate"><span class="pre">SecureBoot</span> <span class="pre">validation</span> <span class="pre">is</span> <span class="pre">disabled</span>
+<span class="pre">in</span> <span class="pre">shim</span></code>. The BIOS setting itself stays enabled, which is fine. If you
+missed the screen, run the command and reboot again. To turn the check back
+on later, use <code class="docutils literal notranslate"><span class="pre">sudo</span> <span class="pre">mokutil</span> <span class="pre">--enable-validation</span></code>.</p>
+<p>To disable Secure Boot in the BIOS instead, open the BIOS from the terminal
+with <code class="docutils literal notranslate"><span class="pre">sudo</span> <span class="pre">systemctl</span> <span class="pre">reboot</span> <span class="pre">--firmware-setup</span></code>.</p>
 <p><strong>Make it the default kernel, then reboot.</strong> Without this, GRUB starts the
 kernel with the highest version number, which can be Ubuntu’s own kernel:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">ROOT</span><span class="o">=</span><span class="k">$(</span>findmnt<span class="w"> </span>-no<span class="w"> </span>UUID<span class="w"> </span>/<span class="k">)</span>
@@ -699,7 +725,8 @@ sudo<span class="w"> </span>update-grub<span class="w"> </span><span class="o">&
 <p class="admonition-title">Important</p>
 <ul class="simple">
 <li><p>Finish one IPC first, including <a class="reference internal" href="#computer-setup-verify"><span class="std std-ref">the latency test</span></a>, before you deploy to the others.</p></li>
-<li><p>Disable <strong>Secure Boot</strong> on every IPC. The image is not signed.</p></li>
+<li><p>Check <strong>Secure Boot</strong> on every IPC. The setting is not part of the
+image.</p></li>
 <li><p>The image holds only the kernel. BIOS settings, the NVIDIA driver
 below, and the core isolation and network card setup in
 <a class="reference internal" href="install_wmx_runtime.html"><span class="doc">Install WMX Runtime</span></a> are done on each IPC.</p></li>
