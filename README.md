@@ -43,7 +43,6 @@ industrial servos over EtherCAT. ("R2" stands for *Real-time Robotics*.)
 | **Try Your Robot** | The WMX web tools (WOS, NetConfigurator, MotionScope), robot parameter configuration and validation, first-motion procedure, safety responsibilities, validated-hardware matrix |
 | **API Reference** | ROS2 services, topics, and actions, plus `wmx_r2_message`, `wmx_r2_package`, the WMX3 Robot Option node, `wmx_r2_control`, and the WMX3 API underneath them |
 | **Support** | Troubleshooting by symptom |
-| **Release Notes** | What changed in each release, and what to update |
 | **Licensing** | Boundary between the MIT-licensed source and documentation and the proprietary WMX engine |
 
 The documentation tracks these repositories:
