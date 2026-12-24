@@ -579,7 +579,7 @@ Set the driver configuration of the real-time network device (``[rtnd0]`` for th
       .. code-block:: ini
 
          [rtnd0]
-         Location=2;1;0          ; x86 example: 02:00.0
+         Location=2;0;0          ; x86 example: 02:00.0
          ;Location=8;1;0;0       ; arm64 example: 0008:01:00.0
 
       Use one ``[rtndN]`` section for each EtherCAT master. If the log says
