@@ -586,7 +586,32 @@ Set the driver configuration of the real-time network device (``[rtnd0]`` for th
       the driver is not found, add ``Driver=<name>`` (``e1000``, ``e1000e``,
       ``igb``, ``igc``, ``r8168`` or ``r8126``).
 
-      **f. Give the port back to Linux** (only when you stop using it for
+      **f. Reboot** to load the new driver. Deploying only replaces the files:
+      if an older ``rt_*.ko`` is already loaded, it keeps running until the
+      reboot.
+
+      .. code-block:: bash
+
+         sudo reboot
+
+      After the reboot, check that the loaded driver is the one you deployed
+      and that the EtherCAT port has a link (example for ``rt_igb``):
+
+      .. code-block:: bash
+
+         # both lines must show the same value
+         cat /sys/module/rt_igb/srcversion
+         modinfo -F srcversion /opt/wmx3/platform/ethercat/rt_igb.ko
+
+         sudo dmesg | grep "NIC Link is Up"   # must list your port, e.g. 2:0:0
+
+      If your port is not listed, check the EtherCAT cable and the power of the
+      drives before you start the engine.
+
+      Repeat steps **c**, **d** and **f** every time the kernel or the driver
+      source changes.
+
+      **g. Give the port back to Linux** (only when you stop using it for
       EtherCAT). Comment out the ``Location`` line, then unbind the RT driver
       and bind the normal Linux driver. Read the PCI address, the
       ``Kernel driver in use`` (``rt_<driver>``) and the ``Kernel modules``
