@@ -211,7 +211,7 @@ const runMermaid = async (rerun) => {
                                     // Apply zoom to the now-rendered diagram, matching
                                     // the decoration visible diagrams receive.
                                     if (true) {
-                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-e14ff527-5b97-433d-9b64-0bd2056097d2]").select(function() {
+                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-1a9c349d-0840-42bf-8b21-0743f912cd6b]").select(function() {
                                             return this.querySelector("svg");
                                         }));
                                     }
@@ -237,7 +237,7 @@ const runMermaid = async (rerun) => {
     if (true) {
         const mermaids_to_add_zoom = 1 === -1 ? mermaids_active.length : 1;
         if(mermaids_to_add_zoom > 0) {
-            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-e14ff527-5b97-433d-9b64-0bd2056097d2]").select(function() {
+            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-1a9c349d-0840-42bf-8b21-0743f912cd6b]").select(function() {
                 return this.querySelector("svg");
             });
             // Wait until every active (visible) diagram has rendered. Deferred
@@ -829,7 +829,7 @@ before every move.</p>
 <section id="architecture">
 <h2>Architecture<a class="headerlink" href="#architecture" title="Link to this heading">#</a></h2>
 <figure class="align-default" id="id2">
-<pre data-zoom-id="id-e14ff527-5b97-433d-9b64-0bd2056097d2" class="mermaid">
+<pre data-zoom-id="id-1a9c349d-0840-42bf-8b21-0743f912cd6b" class="mermaid">
         flowchart TB
     APP[&quot;Your application or&lt;br/&gt;wros ros2 service call&quot;]
     PARAM[&quot;Robot parameter file&lt;br/&gt;links, limits, speeds&quot;]

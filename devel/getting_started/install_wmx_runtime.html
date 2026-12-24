@@ -957,7 +957,26 @@ section.</p>
 <p>Use one <code class="docutils literal notranslate"><span class="pre">[rtndN]</span></code> section for each EtherCAT master. If the log says
 the driver is not found, add <code class="docutils literal notranslate"><span class="pre">Driver=&lt;name&gt;</span></code> (<code class="docutils literal notranslate"><span class="pre">e1000</span></code>, <code class="docutils literal notranslate"><span class="pre">e1000e</span></code>,
 <code class="docutils literal notranslate"><span class="pre">igb</span></code>, <code class="docutils literal notranslate"><span class="pre">igc</span></code>, <code class="docutils literal notranslate"><span class="pre">r8168</span></code> or <code class="docutils literal notranslate"><span class="pre">r8126</span></code>).</p>
-<p><strong>f. Give the port back to Linux</strong> (only when you stop using it for
+<p><strong>f. Reboot</strong> to load the new driver. Deploying only replaces the files:
+if an older <code class="docutils literal notranslate"><span class="pre">rt_*.ko</span></code> is already loaded, it keeps running until the
+reboot.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>reboot
+</pre></div>
+</div>
+<p>After the reboot, check that the loaded driver is the one you deployed
+and that the EtherCAT port has a link (example for <code class="docutils literal notranslate"><span class="pre">rt_igb</span></code>):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># both lines must show the same value</span>
+cat<span class="w"> </span>/sys/module/rt_igb/srcversion
+modinfo<span class="w"> </span>-F<span class="w"> </span>srcversion<span class="w"> </span>/opt/wmx3/platform/ethercat/rt_igb.ko
+
+sudo<span class="w"> </span>dmesg<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">"NIC Link is Up"</span><span class="w">   </span><span class="c1"># must list your port, e.g. 2:0:0</span>
+</pre></div>
+</div>
+<p>If your port is not listed, check the EtherCAT cable and the power of the
+drives before you start the engine.</p>
+<p>Repeat steps <strong>c</strong>, <strong>d</strong> and <strong>f</strong> every time the kernel or the driver
+source changes.</p>
+<p><strong>g. Give the port back to Linux</strong> (only when you stop using it for
 EtherCAT). Comment out the <code class="docutils literal notranslate"><span class="pre">Location</span></code> line, then unbind the RT driver
 and bind the normal Linux driver. Read the PCI address, the
 <code class="docutils literal notranslate"><span class="pre">Kernel</span> <span class="pre">driver</span> <span class="pre">in</span> <span class="pre">use</span></code> (<code class="docutils literal notranslate"><span class="pre">rt_&lt;driver&gt;</span></code>) and the <code class="docutils literal notranslate"><span class="pre">Kernel</span> <span class="pre">modules</span></code>
