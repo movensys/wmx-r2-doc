@@ -22,10 +22,10 @@ on the WMX R2 stack. They draw on four repositories:
      - A differential-drive base with Nav2 planning, EKF odometry, and SLAM
        mapping
      - ``nros``
-   * - **Robopoly game**
+   * - **Intelligence**
      - `movensys-intelligence <https://github.com/movensys/movensys-intelligence>`_
      - A voice-driven VLM/LLM application built on top of the manipulator stack
-     - ``mros``
+     - —
    * - **Isaac Sim scenes**
      - `movensys-simulation <https://github.com/movensys/movensys-simulation>`_
      - The USD scenes used by the manipulator and navigation scenarios
@@ -37,18 +37,10 @@ core WMX R2 container — see :doc:`testing_wmx_r2`). Isaac Sim runs on the host
 
 .. note:: **The robots in these scenarios are examples.**
 
-   The scenarios run on the Dobot CR3A and CR5A arms and the ``diffbot``
+   The scenarios run on the Dobot CR3A, Dobot CR5A, Oriental Motor
+   OVR6048K1-V and Nachi MZ07LF arms and the ``diffbot``
    differential-drive base because those are the models this project ships a
-   ready-made parameter file, URDF, and planning configuration for. WMX R2
-   itself controls axes, not a specific robot model: it commands EtherCAT
-   servo drives over CoE and drives any EtherCAT robot or machine regardless
-   of brand.
-
-   Running your own machine means supplying its configuration — see
-   :doc:`../try_your_robot/robot_parameters` — and
-   :doc:`../try_your_robot/validated_hardware` for what has been validated so
-   far. :doc:`testing_wmx_r2` needs no robot model at all; it exercises the
-   axes directly.
+   ready-made parameter file, URDF, and planning configuration for.
 
 Every scenario is presented in three modes:
 
@@ -76,11 +68,6 @@ Every scenario is presented in three modes:
      - **real**
      - **real bus**
      - **physical servos**
-
-HIL is the step that catches configuration errors: the engine, the axis
-parameters, the gear ratios, and the whole WMX R2 node graph are exactly what
-the real robot will use — only the motors are not. An axis that moves the
-wrong way in HIL would have moved the wrong way on the robot.
 
 The mode is selected in ``/opt/wmx3/Module.ini`` (simulation platform versus
 EtherCAT platform) and by which USD scene you open. See

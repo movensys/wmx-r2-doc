@@ -223,6 +223,18 @@ Communication Start Failures
   errors in the log)
 - Verify servo drives are properly daisy-chained (IN port to OUT port)
 - Remove any IP address from the EtherCAT network interface
+- With ``ndd_af_xdp.so`` or ``ndd_dpdk.so``, check that the container has the
+  libraries the driver needs. The command must print nothing:
+
+  .. code-block:: bash
+
+     wros ldd /opt/wmx3/platform/ethercat/ndd_dpdk.so '|' grep '"not found"'
+
+  Missing libraries mean a Humble image, or a Jazzy image that is too old and
+  must be rebuilt. See :ref:`the driver table <nic-driver-ros-distro>`.
+- With the DPDK driver, keep ``communication_start_delay_sec`` on
+  ``wmx_engine_node`` at its default of 5 seconds, or raise it. A normal start
+  therefore takes a few seconds before the state becomes ``Communicating``
 - Check the WMX engine status:
 
   .. code-block:: bash
@@ -346,6 +358,47 @@ once a second, forever, although ``/joint_states`` is publishing.
    and execute in RViz, or a jog. Servo continues within a second and stays
    running. Upstream MoveIt has fixed the start-up check on ``main``; a Jazzy
    release with the fix removes the need for this.
+
+MoveIt Servo Runs but the Robot Does Not Move
+---------------------------------------------
+
+**Symptom:** ``servo_node`` publishes on
+``/movensys_manipulator_arm_controller/joint_trajectory``, but the arm stays
+still. No error is shown. Planned motion works.
+
+**Solutions:**
+
+- Check which topic the controller reads:
+
+  .. code-block:: bash
+
+     wros ros2 param get /joint_position_controller joint_position_topic
+
+  If it answers ``/joint_position_topic/no_param``, the robot YAML still uses
+  the old key ``joint_trajectory_topic``. Rename it to
+  ``joint_position_topic`` and restart. See
+  :ref:`joint_position_controller <joint-position-controller>`.
+- Check that no planned goal is running. Servo commands are dropped while a
+  goal runs.
+
+Container Does Not Start or Build
+---------------------------------
+
+**Symptom:** ``docker compose up`` or ``docker compose build`` fails for
+``wmx_r2_container``.
+
+**Solutions:**
+
+- An error about ``/dev/hugepages`` on x86-64 means the folder is missing on
+  the host. Mount it, then start the container again:
+
+  .. code-block:: bash
+
+     sudo mkdir -p /dev/hugepages
+     sudo mount -t hugetlbfs nodev /dev/hugepages
+
+- ``Unable to locate package librte-ethdev24`` on Humble means your ``wmx-r2``
+  copy is too old. Update it: the packages are now installed only on Jazzy.
 
 Gripper Not Responding
 -----------------------

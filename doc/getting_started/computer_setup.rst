@@ -144,8 +144,18 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 
    .. tab-item:: General x86-64
 
-      Build a PREEMPT_RT kernel from the kernel.org vanilla source plus the
-      official RT patch, then install the resulting ``.deb`` packages. 
+      Build the kernel image once, then deploy the same image to every IPC of
+      the same model:
+
+      - **Part A, build the image:** once, on one computer. This can be the
+        first IPC.
+      - **Part B, deploy the image:** on every IPC. Nothing is compiled there.
+
+      The image is a folder with two ``.deb`` packages, the kernel and its
+      headers. Build it on the same Ubuntu release (22.04 or 24.04) that the IPCs
+      run.
+
+      .. rubric:: Part A: Build the image (once)
 
       **Install build dependencies:**
 
@@ -153,52 +163,91 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 
          sudo apt update
          sudo apt install -y build-essential libncurses-dev bison flex libssl-dev \
-              libelf-dev bc zstd kmod cpio rsync git wget gnupg2 rt-tests stress-ng
+              libelf-dev libdw-dev debhelper gawk python3 bc zstd kmod cpio rsync git wget \
+              gnupg2
 
-      **Fetch the kernel and RT patch (with signatures):**
+      **Choose the kernel version:**
 
-      Not every kernel release ships a matching RT patch. Pick a ``KVER`` that
-      has one and set ``RTVER`` to its revision. Browse the
-      `RT patch index <https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/>`__,
-      or list the revisions available for a version from the terminal:
+      .. tab-set::
+
+         .. tab-item:: Kernel >= 6.12
+            :sync: kernel-mainline-rt
+
+            Pick a release from `kernel.org <https://www.kernel.org/>`__,
+            preferably a longterm (LTS) one:
+
+            .. code-block:: bash
+
+               export KVER=6.12.123
+
+            Use the version exactly as kernel.org lists it, not the output of
+            ``uname -r``. Ubuntu's ``7.0.0-56-generic``, for example, is a
+            distro version: kernel.org has no ``7.0.0``, only ``7.0`` and
+            ``7.0.1`` to ``7.0.14``. ``KVER`` does not have to match the
+            running kernel.
+
+         .. tab-item:: Kernel < 6.12
+            :sync: kernel-rt-patch
+
+            Pick a ``KVER`` that has a matching RT patch and set ``RTVER`` to
+            its revision. Browse the
+            `RT patch index <https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/>`__,
+            or list the patches for a kernel series (here 6.6):
+
+            .. code-block:: bash
+
+               wget -qO- https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/6.6/ | grep -oE 'patch-[0-9.]+-rt[0-9]+' | sort -uV
+               export KVER=6.6.165 RTVER=rt87
+
+      **Fetch, verify, and extract the kernel:**
 
       .. code-block:: bash
 
-         uname -r   # your PC's current kernel version, e.g. 6.15.2-generic
-         # RT patch revisions available for a kernel version (here 6.15)
-         wget -qO- https://mirrors.edge.kernel.org/pub/linux/kernel/projects/rt/6.15/ | grep -oE 'patch-[0-9.]+-rt[0-9]+'
-
-      Set the version you chose, then download it:
-
-      .. code-block:: bash
-
-         export KVER=6.15 RTVER=rt2
          mkdir -p ~/rt-build && cd ~/rt-build
-         wget -N https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${KVER}.tar.xz \
-                 https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${KVER}.tar.sign
-         wget -N https://cdn.kernel.org/pub/linux/kernel/projects/rt/${KVER}/patch-${KVER}-${RTVER}.patch.xz \
-                 https://cdn.kernel.org/pub/linux/kernel/projects/rt/${KVER}/patch-${KVER}-${RTVER}.sign
-
-      **Verify the GPG signatures:**
-
-      .. code-block:: bash
-
+         wget -N https://cdn.kernel.org/pub/linux/kernel/v${KVER%%.*}.x/linux-${KVER}.tar.xz \
+                 https://cdn.kernel.org/pub/linux/kernel/v${KVER%%.*}.x/linux-${KVER}.tar.sign
          gpg2 --locate-keys torvalds@kernel.org gregkh@kernel.org
-         gpg2 --locate-keys bigeasy@linutronix.de
-         xz -dk linux-${KVER}.tar.xz patch-${KVER}-${RTVER}.patch.xz
-         gpg2 --verify linux-${KVER}.tar.sign linux-${KVER}.tar
-         gpg2 --verify patch-${KVER}-${RTVER}.sign patch-${KVER}-${RTVER}.patch
+         xz -dk linux-${KVER}.tar.xz
+         gpg2 --verify linux-${KVER}.tar.sign linux-${KVER}.tar   # "not certified" warning is normal
+         tar xf linux-${KVER}.tar && cd linux-${KVER}
 
-      A "not certified" warning is normal.
+      **Add the RT code:**
 
-      **Apply the patch and configure PREEMPT_RT:**
+      .. tab-set::
+
+         .. tab-item:: Kernel >= 6.12
+            :sync: kernel-mainline-rt
+
+            PREEMPT_RT is already in the source. Only tag the version:
+
+            .. code-block:: bash
+
+               echo "-rt" > localversion-rt
+
+         .. tab-item:: Kernel < 6.12
+            :sync: kernel-rt-patch
+
+            Fetch, verify, and apply the RT patch (6.6 patches are signed by
+            Clark Williams):
+
+            .. code-block:: bash
+
+               wget -N -P .. https://cdn.kernel.org/pub/linux/kernel/projects/rt/${KVER%.*}/patch-${KVER}-${RTVER}.patch.xz \
+                             https://cdn.kernel.org/pub/linux/kernel/projects/rt/${KVER%.*}/patch-${KVER}-${RTVER}.patch.sign
+               gpg2 --locate-keys clrkwllms@kernel.org
+               xz -dk ../patch-${KVER}-${RTVER}.patch.xz
+               gpg2 --verify ../patch-${KVER}-${RTVER}.patch.sign ../patch-${KVER}-${RTVER}.patch
+               patch -p1 < ../patch-${KVER}-${RTVER}.patch
+
+      **Configure PREEMPT_RT.** This starts from the running Ubuntu kernel's
+      config. If you build on a different computer, run it with the stock Ubuntu
+      kernel, whose config includes drivers for most hardware:
 
       .. code-block:: bash
 
-         tar xf linux-${KVER}.tar && cd linux-${KVER}
-         patch -p1 < ../patch-${KVER}-${RTVER}.patch
          cp /boot/config-$(uname -r) .config
          make olddefconfig
+         scripts/config --enable EXPERT   # PREEMPT_RT is hidden without it
          scripts/config --disable PREEMPT_VOLUNTARY --disable PREEMPT \
                         --disable PREEMPT_DYNAMIC --enable PREEMPT_RT
          # avoid distro signing-cert traps for a personal build
@@ -208,14 +257,97 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
          make olddefconfig
          grep '^CONFIG_PREEMPT_RT=y' .config   # expect a match
 
-      **Build and install the ``.deb`` packages, then reboot:**
+      **Build the packages and collect them in one folder:**
 
       .. code-block:: bash
 
-         make -j"$(nproc)" bindeb-pkg
-         sudo dpkg -i ../linux-image-*${RTVER}*.deb ../linux-headers-*${RTVER}*.deb
-         sudo update-grub
-         sudo reboot
+         make -j"$(nproc)" bindeb-pkg &&
+         KREL=$(cat include/config/kernel.release) &&
+         IMAGE=~/rt-kernel-${KREL} &&
+         mkdir -p "$IMAGE" && rm -f "$IMAGE"/*.deb &&
+         cp "$(ls -t ../linux-image-${KREL}_*.deb | head -1)" \
+            "$(ls -t ../linux-headers-${KREL}_*.deb | head -1)" "$IMAGE"/ &&
+         (cd "$IMAGE" && sha256sum *.deb > SHA256SUMS) &&
+         ls -lh "$IMAGE"
+
+      The folder, for example ``~/rt-kernel-6.12.123-rt``, is your image. Keep a
+      copy of it, so that you never have to build it again for this model.
+
+      .. rubric:: Part B: Deploy the image (every IPC)
+
+      **Copy the folder to the IPC**, over the network or with a USB drive. Skip
+      this on the computer that built it:
+
+      .. code-block:: bash
+
+         scp -r ~/rt-kernel-6.12.123-rt <user>@<ipc-address>:~/
+
+      **On the IPC, check and install the image.** Set ``KREL`` to the version in
+      the folder name:
+
+      .. code-block:: bash
+
+         export KREL=6.12.123-rt
+         cd ~/rt-kernel-${KREL} &&
+         sha256sum -c SHA256SUMS &&
+         sudo apt update &&
+         sudo apt install -y ./linux-image-${KREL}_*.deb ./linux-headers-${KREL}_*.deb \
+              rt-tests stress-ng
+
+      **Check Secure Boot.** The image is not signed, so it does not start while
+      Secure Boot is enforced:
+
+      .. code-block:: bash
+
+         mokutil --sb-state
+
+      If it prints ``SecureBoot disabled``, or says the system doesn't support
+      Secure Boot, continue with the next step. If it prints only
+      ``SecureBoot enabled``, turn off the check from the terminal:
+
+      .. code-block:: bash
+
+         sudo mokutil --disable-validation   # choose a one-time password, 8 to 16 characters
+
+      This takes effect at the next reboot, which is part of the next step. It
+      needs a monitor and keyboard on the IPC, not SSH. At the blue
+      **MOK management** screen:
+
+      #. Press any key within 10 seconds.
+      #. Select **Change Secure Boot state**.
+      #. Enter the password characters it asks for, for example "character 3".
+      #. Select **Yes**, then **Reboot**.
+
+      ``mokutil --sb-state`` then also prints ``SecureBoot validation is disabled
+      in shim``. The BIOS setting itself stays enabled, which is fine. If you
+      missed the screen, run the command and reboot again. To turn the check back
+      on later, use ``sudo mokutil --enable-validation``.
+
+      To disable Secure Boot in the BIOS instead, open the BIOS from the terminal
+      with ``sudo systemctl reboot --firmware-setup``.
+
+      **Make it the default kernel, then reboot.** Without this, GRUB starts the
+      kernel with the highest version number, which can be Ubuntu's own kernel:
+
+      .. code-block:: bash
+
+         ROOT=$(findmnt -no UUID /)
+         echo "GRUB_DEFAULT=\"gnulinux-advanced-${ROOT}>gnulinux-${KREL}-advanced-${ROOT}\"" |
+              sudo tee /etc/default/grub.d/99-rt-kernel.cfg
+         sudo update-grub && sudo reboot
+
+      After the reboot, ``uname -r`` shows ``KREL`` and ``uname -v`` contains
+      ``PREEMPT_RT``.
+
+      .. important::
+
+         - Finish one IPC first, including :ref:`the latency test
+           <computer-setup-verify>`, before you deploy to the others.
+         - Check **Secure Boot** on every IPC. The setting is not part of the
+           image.
+         - The image holds only the kernel. BIOS settings, the NVIDIA driver
+           below, and the core isolation and network card setup in
+           :doc:`install_wmx_runtime` are done on each IPC.
 
       .. dropdown:: Fix the NVIDIA GPU driver (only if the target has an NVIDIA GPU)
          :animate: fade-in-slide-down
@@ -228,7 +360,7 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
          kernel, so ``uname -r`` reports it.
 
          Install DKMS, the open NVIDIA driver (``-open``), and confirm the RT
-         kernel headers installed with the ``.deb`` packages above are present:
+         kernel headers installed from the image above are present:
 
          .. code-block:: bash
 
@@ -323,8 +455,8 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 
       .. code-block:: bash
 
-         sudo dpkg -i ../linux-image-*preempt-rt*.deb ../linux-headers-*preempt-rt*.deb
-         sudo update-grub
+         sudo dpkg -i ../linux-image-*preempt-rt*.deb ../linux-headers-*preempt-rt*.deb &&
+         sudo update-grub &&
          sudo reboot
 
       **Install the AI/accelerator stack** — once the RT kernel has booted,
@@ -372,12 +504,11 @@ CPU cores for the WMX real-time threads and tuning latency) is covered in
 -------------------------------
 
 Confirm the RT kernel is running, then run ``cyclictest`` to measure worst-case
-latency. ``rt-tests`` was installed with the build dependencies above; on
-targets where it is not present, install it with:
+latency. If ``cyclictest`` or ``stress-ng`` is missing, install them with:
 
 .. code-block:: bash
 
-   sudo apt install -y rt-tests
+   sudo apt install -y rt-tests stress-ng
 
 .. code-block:: bash
 

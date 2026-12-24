@@ -101,6 +101,16 @@ Package structure
    │   ├── cr3a_wmx_parameters_deg.xml        # degree axes (Robot Option stack)
    │   ├── cr5a_manipulator_config.yaml
    │   ├── cr5a_wmx_parameters.xml
+   │   ├── ovr6048k1-v_manipulator_config.yaml
+   │   ├── ovr6048k1-v_wmx_parameters.xml     # radian axes (MoveIt2 stack)
+   │   ├── ovr6048k1-v_robot_option_config.yaml
+   │   ├── ovr6048k1-v_robot_option_parameters.xml
+   │   ├── ovr6048k1-v_wmx_parameters_deg.xml # degree axes (Robot Option stack)
+   │   ├── nachi_mz07_manipulator_config.yaml
+   │   ├── nachi_mz07_wmx_parameters.xml      # radian axes (MoveIt2 stack)
+   │   ├── nachi_mz07_robot_option_config.yaml
+   │   ├── nachi_mz07_robot_option_parameters.xml
+   │   ├── nachi_mz07_wmx_parameters_deg.xml  # degree axes (Robot Option stack)
    │   ├── diffbot_differential_config.yaml
    │   ├── diffbot_wmx_parameters.xml         # rad/s wheel axes
    │   ├── diffbot_differential_config_rpm.yaml
@@ -282,6 +292,12 @@ a lifecycle node — it is what the lifecycle manager follows.
      - ``""``
      - XML imported right after the device is created; injected by launch
        from the ``wmx_param_file`` argument
+   * - ``communication_start_delay_sec``
+     - ``5.0``
+     - Seconds to wait after the device is created and the XML is imported,
+       before EtherCAT communication starts. The DPDK driver needs this time.
+       ``0`` turns the wait off. A negative or non-finite value stops the node
+       at startup.
 
 Services: ``/wmx/engine/set_engine``, ``set_communication``,
 ``get_engine_status``, ``import_and_set_all``, ``get_axis_param``.
@@ -447,12 +463,31 @@ C-spline. See :doc:`ros2_actions` for the full execution contract.
      - ``/joint_trajectory_action/no_param``
      - Action server name; must equal the controller name in MoveIt2
 
+.. _joint-position-controller:
+
 joint_position_controller
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Follows MoveIt Servo's streamed ``JointTrajectory`` using WMX3 linear
-interpolation, so every axis arrives at the same instant. Only the last point
-of each message is used.
+Follows MoveIt Servo's streamed ``JointTrajectory``. Only the last point of
+each message is used.
+
+How it works:
+
+- The first message opens a WMX3 **cyclic buffer** on all arm axes. The node
+  then fills the buffer with one position per engine cycle (1 ms), so the
+  motion is smooth between Servo messages.
+- Each Servo message becomes one short segment of ``publish_period``
+  (25 ms). The node keeps about ``lead_time`` of motion queued ahead, so a
+  late Servo message does not make the arm stop and start.
+- ``max_velocity`` and ``max_acceleration`` limit the command. Inside the
+  limits, Servo's motion passes through unchanged.
+- If no message arrives for ``stream_timeout``, the node adds a smooth stop,
+  waits until the buffer is empty, and closes it.
+
+The node starts a stream only when every arm axis is **idle** in WMX. While a
+stream is open or stopping, it publishes ``true`` on
+``/joint_position_controller/stream_active``. See
+:ref:`controller-arbitration`.
 
 .. list-table::
    :header-rows: 1
@@ -467,18 +502,49 @@ of each message is used.
    * - ``joint_name``
      - ``[j1..j6]``
      - Name-to-axis map for incoming ``joint_names``
-   * - ``joint_trajectory_topic``
-     - ``/joint_trajectory_topic/no_param``
-     - Streamed trajectory input from MoveIt Servo
-   * - ``default_velocity``
+   * - ``joint_position_topic``
+     - ``/joint_position_topic/no_param``
+     - Streamed trajectory input from MoveIt Servo. Was called
+       ``joint_trajectory_topic`` in older releases.
+   * - ``buffer_cycles``
+     - ``2048``
+     - Size of the cyclic buffer, in commands
+   * - ``cycle_time``
+     - ``0.001``
+     - Engine cycle in seconds. Used only if the engine does not report one.
+   * - ``sample_cycles``
+     - ``1``
+     - Engine cycles per queued command
+   * - ``publish_period``
+     - ``0.025``
+     - Length of one segment in seconds. Set it to Servo's ``publish_period``.
+   * - ``lead_time``
+     - ``0.025``
+     - How much motion, in seconds, the node keeps queued ahead
+   * - ``stream_timeout``
      - ``0.1``
-     - Velocity used when ``time_from_start`` is 0; deployments use ``0.5``
-   * - ``accel_ratio``
-     - ``0.5``
-     - Fraction of the step spent accelerating; deployments use ``0.3``
-   * - ``min_step``
-     - ``0.1``
-     - Deadband against the *commanded* position; deployments use ``0.001``
+     - No new message for this long stops the stream, in seconds
+   * - ``stop_deceleration``
+     - ``2.0``
+     - Deceleration of the stop at the end of a stream, rad/s²
+   * - ``interpolation``
+     - ``cubic``
+     - ``cubic`` (position and velocity), ``quintic`` (also acceleration) or
+       ``linear``
+   * - ``max_velocity``
+     - ``[2.0]``
+     - Speed limit per joint, rad/s. One value applies to all joints. ``0``
+       turns the limit off.
+   * - ``max_acceleration``
+     - ``[2.0]``
+     - Acceleration limit per joint, rad/s². One value applies to all joints.
+       ``0`` turns the limit off.
+
+.. tip::
+
+   ``cubic`` uses the joint velocities in Servo's output, so set
+   ``publish_joint_velocities: true`` in ``servo.yaml``. The shipped
+   ``movensys-manipulator`` configs do this for all four arms.
 
 gripper_controller
 ^^^^^^^^^^^^^^^^^^
@@ -695,6 +761,18 @@ the bring-up order all live in that one YAML.
        'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr5a_manipulator_config.yaml' \
        'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr5a_wmx_parameters.xml'
 
+   # Oriental Motor OVR6048K1-V (experimental)
+   wros ros2 launch wmx_r2_package wmx_r2_manipulator.launch.py \
+       use_sim_time:=false \
+       'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_manipulator_config.yaml' \
+       'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_wmx_parameters.xml'
+
+   # Nachi MZ07LF (experimental)
+   wros ros2 launch wmx_r2_package wmx_r2_manipulator.launch.py \
+       use_sim_time:=false \
+       'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/nachi_mz07_manipulator_config.yaml' \
+       'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/nachi_mz07_wmx_parameters.xml'
+
 wmx_r2_differential.launch.py
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -735,6 +813,20 @@ declared default, ``config/wmx_r2_robot_option_config.yaml``, is not shipped.
        'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr3a_robot_option_config.yaml' \
        'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr3a_wmx_parameters_deg.xml' \
        'robot_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/cr3a_robot_option_parameters.xml'
+
+   # Oriental Motor OVR6048K1-V, degree-scaled axes (experimental)
+   wros ros2 launch wmx_r2_package wmx_r2_robot_option.launch.py \
+       use_sim_time:=false \
+       'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_robot_option_config.yaml' \
+       'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_wmx_parameters_deg.xml' \
+       'robot_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/ovr6048k1-v_robot_option_parameters.xml'
+
+   # Nachi MZ07LF, degree-scaled axes (experimental)
+   wros ros2 launch wmx_r2_package wmx_r2_robot_option.launch.py \
+       use_sim_time:=false \
+       'config_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/nachi_mz07_robot_option_config.yaml' \
+       'wmx_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/nachi_mz07_wmx_parameters_deg.xml' \
+       'robot_param_file:=$(ros2 pkg prefix --share wmx_r2_package)/example/nachi_mz07_robot_option_parameters.xml'
 
 Configuration files
 -------------------
@@ -794,10 +886,17 @@ cr3a_manipulator_config.yaml
      ros__parameters:
        joint_axes: [0, 1, 2, 3, 4, 5]
        joint_name: ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6"]
-       joint_trajectory_topic: /movensys_manipulator_arm_controller/joint_trajectory
-       accel_ratio: 0.3
-       default_velocity: 0.5
-       min_step: 0.001
+       joint_position_topic: /movensys_manipulator_arm_controller/joint_trajectory
+       buffer_cycles: 2048
+       cycle_time: 0.001
+       sample_cycles: 1
+       publish_period: 0.025
+       lead_time: 0.025
+       stream_timeout: 0.1
+       stop_deceleration: 2.0
+       interpolation: cubic
+       max_velocity: [2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
+       max_acceleration: [2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
 
    gripper_controller:
      ros__parameters:
@@ -829,9 +928,22 @@ cr3a_manipulator_config.yaml
          - gripper_controller
        discovery_period: 1.0
 
-``cr5a_manipulator_config.yaml`` is the same file with the CR5A's values.
-On a gripperless arm, drop ``gripper_controller`` from ``managed_nodes`` and
-leave ``use_gripper`` at ``false``.
+``cr5a_manipulator_config.yaml``, ``ovr6048k1-v_manipulator_config.yaml`` and
+``nachi_mz07_manipulator_config.yaml`` have the same layout for the CR5A, the
+Oriental Motor OVR6048K1-V and the Nachi MZ07LF, without the gripper entries:
+all three arms are gripperless, so ``gripper_controller`` is not in
+``managed_nodes``. On a gripperless arm, drop ``gripper_controller`` from ``managed_nodes`` and
+leave ``use_gripper`` at ``false``. The CR5A file sets ``stop_deceleration``,
+``max_velocity`` and ``max_acceleration`` to ``1.0``.
+
+.. warning::
+
+   The OVR6048K1-V and Nachi MZ07LF files still use the old
+   ``joint_position_controller`` keys (``joint_trajectory_topic``,
+   ``accel_ratio``, ``default_velocity``, ``min_step``). The node ignores them,
+   so MoveIt Servo does not move these arms. Planned motion is not affected.
+   To use Servo, replace the old keys with the ones in the CR3A example above,
+   and set ``max_velocity`` and ``max_acceleration`` for your arm.
 
 diffbot_differential_config.yaml
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -940,11 +1052,13 @@ What to change per robot
      - ``gripper_address``, ``gripper_open_value`` / ``gripper_close_value``,
        ``gripper_joint_name``, ``wmx_gripper_topic``, ``pre_setup_io``
    * - Per planning stack
-     - ``joint_trajectory_action`` and ``joint_trajectory_topic``, which must
+     - ``joint_trajectory_action`` and ``joint_position_topic``, which must
        match the MoveIt2 controller config and the Servo output topic
    * - Usually defaults
-     - ``accel_ratio``, ``default_velocity``, ``min_step``, and the simulator
-       mirror topics
+     - The ``joint_position_controller`` stream settings (``buffer_cycles``,
+       ``lead_time``, ``stream_timeout``, ``interpolation``), and the
+       simulator mirror topics. Set ``max_velocity`` and ``max_acceleration``
+       per robot.
    * - Never
      - The 1000-point spline buffer size, the arbitration topics, the
        clear-alarm/servo-on sequence, and any gear-ratio scaling — the WMX

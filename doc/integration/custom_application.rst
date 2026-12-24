@@ -24,11 +24,11 @@ There are three approaches to controlling the robot:
 2. **Trajectory-based** -- Send a full trajectory to the
    ``FollowJointTrajectory`` action server (used by MoveIt2 and custom
    planners)
-3. **Direct axis control** -- Publish velocity or position commands to
-   individual axes via topics (used for low-level or real-time control)
+3. **Direct axis control** -- Call the ``/wmx/axes/*`` services to move single
+   axes, with no planner
 
-The examples below focus on approaches 2 and 3, which use the ``wmx_r2_package``
-interfaces directly.
+To move a whole arm to a joint target or tool pose without MoveIt2, use the
+Robot Option services instead: see :doc:`robot_option_integration`.
 
 Prerequisites
 -------------
@@ -40,8 +40,16 @@ Before building a custom application:
 - The WMX R2 nodes are running (either the manipulator launch or
   the general launch)
 - You run ROS 2 commands through ``wros``, which sources the workspace inside
-  the container for you
+  the WMX R2 container for you
 - You have a basic understanding of ROS2 actions, services, and topics
+
+**Running the examples on this page.** The host folder
+``~/workspaces/movensys_ws/src/wmx-r2`` is mounted in the WMX R2 container. Save
+a script there and run it with ``wros``:
+
+.. code-block:: bash
+
+   wros python3 /home/admin/workspaces/movensys_ws/src/wmx-r2/<script>.py
 
 Available Interfaces
 --------------------
@@ -72,7 +80,8 @@ Available Interfaces
      - Check which nodes are ``active``
    * - ``/wmx/set_gripper``
      - ``std_srvs/srv/SetBool``
-     - Open/close gripper
+     - Close (``true``) or open (``false``) the gripper. Needs
+       ``use_gripper:=true`` at launch
    * - ``/wmx/axes/set_servo_on``
      - ``wmx_r2_message/srv/SetAxes``
      - Enable/disable servos
@@ -115,6 +124,10 @@ Available Interfaces
      - ``std_msgs/msg/Bool``
      - On change
      - Latched: true while a planned goal is running
+   * - ``/joint_position_controller/stream_active``
+     - ``std_msgs/msg/Bool``
+     - On change
+     - Latched: true while MoveIt Servo is moving the arm
 
 For complete field-level documentation, see :doc:`../api_reference/ros2_actions`,
 :doc:`../api_reference/ros2_services`, and :doc:`../api_reference/ros2_topics`.
@@ -123,8 +136,14 @@ Python Example: Send a Trajectory
 -----------------------------------
 
 This example creates a ROS2 Python node that sends a two-point trajectory to
-the ``FollowJointTrajectory`` action server. The robot moves from the current
-position to the specified joint targets.
+the ``FollowJointTrajectory`` action server. It reads the current position from
+``/joint_states``, uses it as the first point, and moves one joint by 0.2 rad.
+
+.. warning::
+
+   Always start a trajectory from the arm's current position. The controller
+   does not check the first point, so a fixed value such as all zeros can make
+   the arm move very fast.
 
 .. code-block:: python
 
@@ -134,88 +153,88 @@ position to the specified joint targets.
    import rclpy
    from rclpy.action import ActionClient
    from rclpy.node import Node
-   from control_msgs.action import FollowJointTrajectory
-   from trajectory_msgs.msg import JointTrajectoryPoint
    from builtin_interfaces.msg import Duration
+   from control_msgs.action import FollowJointTrajectory
+   from sensor_msgs.msg import JointState
+   from trajectory_msgs.msg import JointTrajectoryPoint
+
+   JOINT_NAMES = ['joint1', 'joint2', 'joint3', 'joint4', 'joint5', 'joint6']
 
 
    class TrajectoryClient(Node):
        def __init__(self):
            super().__init__('trajectory_client')
+           self._current = None
+           self.create_subscription(
+               JointState, '/joint_states', self._joint_cb, 10
+           )
            self._client = ActionClient(
                self,
                FollowJointTrajectory,
                '/movensys_manipulator_arm_controller/follow_joint_trajectory'
            )
 
-       def send_trajectory(self, positions, duration_sec=3):
-           """Send a trajectory that moves to the given joint positions.
+       def _joint_cb(self, msg):
+           by_name = dict(zip(msg.name, msg.position))
+           if all(name in by_name for name in JOINT_NAMES):
+               self._current = [by_name[name] for name in JOINT_NAMES]
 
-           Args:
-               positions: List of 6 joint angles in radians.
-               duration_sec: Time to reach the target in seconds.
-           """
-           self.get_logger().info('Waiting for action server...')
-           self._client.wait_for_server()
+       def current_position(self):
+           """Wait for /joint_states and return the arm joints in radians."""
+           self._current = None
+           while self._current is None:
+               rclpy.spin_once(self)
+           return self._current
+
+       def move_to(self, start, target, duration_sec):
+           """Move from start (the current position) to target."""
+           if not self._client.wait_for_server(timeout_sec=10.0):
+               self.get_logger().error('Action server not available')
+               return False
 
            goal = FollowJointTrajectory.Goal()
-           goal.trajectory.joint_names = [
-               'joint1', 'joint2', 'joint3',
-               'joint4', 'joint5', 'joint6'
+           goal.trajectory.joint_names = JOINT_NAMES
+           goal.trajectory.points = [
+               JointTrajectoryPoint(
+                   positions=start,
+                   time_from_start=Duration(sec=0)),
+               JointTrajectoryPoint(
+                   positions=target,
+                   time_from_start=Duration(sec=duration_sec)),
            ]
 
-           # Start point (current position -- use zeros or read from /joint_states)
-           start_point = JointTrajectoryPoint()
-           start_point.positions = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-           start_point.time_from_start = Duration(sec=0, nanosec=0)
-
-           # Target point
-           target_point = JointTrajectoryPoint()
-           target_point.positions = positions
-           target_point.time_from_start = Duration(sec=duration_sec, nanosec=0)
-
-           goal.trajectory.points = [start_point, target_point]
-
-           self.get_logger().info(
-               f'Sending trajectory: {positions} over {duration_sec}s'
-           )
-           future = self._client.send_goal_async(
-               goal, feedback_callback=self._feedback_cb
-           )
-           future.add_done_callback(self._goal_response_cb)
-
-       def _goal_response_cb(self, future):
+           future = self._client.send_goal_async(goal)
+           rclpy.spin_until_future_complete(self, future)
            goal_handle = future.result()
            if not goal_handle.accepted:
-               self.get_logger().error('Goal rejected')
-               return
-           self.get_logger().info('Goal accepted, waiting for result...')
-           result_future = goal_handle.get_result_async()
-           result_future.add_done_callback(self._result_cb)
-
-       def _result_cb(self, future):
-           result = future.result().result
-           if result.error_code == 0:
-               self.get_logger().info('Trajectory executed successfully')
-           else:
                self.get_logger().error(
-                   f'Trajectory failed with error code: {result.error_code}'
+                   'Goal rejected: controller inactive or another goal running'
                )
-           rclpy.shutdown()
+               return False
 
-       def _feedback_cb(self, feedback_msg):
-           # The WMX server does not publish feedback during execution
-           pass
+           result_future = goal_handle.get_result_async()
+           rclpy.spin_until_future_complete(self, result_future)
+           result = result_future.result().result
+           if result.error_code != FollowJointTrajectory.Result.SUCCESSFUL:
+               self.get_logger().error(
+                   f'Failed: {result.error_code} {result.error_string}'
+               )
+               return False
+           self.get_logger().info('Trajectory executed successfully')
+           return True
 
 
    def main():
        rclpy.init()
        client = TrajectoryClient()
 
-       # Move to target: joint1=0.5rad, joint2=-0.3rad, others at 0
-       client.send_trajectory([0.5, -0.3, 0.2, 0.0, 0.1, 0.0], duration_sec=3)
+       start = client.current_position()
+       target = list(start)
+       target[0] += 0.2                      # joint1, +0.2 rad (about 11 deg)
+       client.move_to(start, target, duration_sec=3)
 
-       rclpy.spin(client)
+       client.destroy_node()
+       rclpy.shutdown()
 
 
    if __name__ == '__main__':
@@ -225,93 +244,105 @@ position to the specified joint targets.
 
 .. code-block:: bash
 
-   python3 trajectory_client.py
+   wros python3 /home/admin/workspaces/movensys_ws/src/wmx-r2/trajectory_client.py
 
 .. warning::
 
    This sends real motion commands. Ensure the robot workspace is clear
    before running.
 
-**Key constraints** (from the action server source code):
-
-- Maximum **1000 waypoints** per trajectory
-- The first point's ``time_from_start`` is forced to zero by the server
-- If the last point is within 1 ms of the previous point, it is dropped
-- Only ``positions`` and ``time_from_start`` are used by the WMX engine
-- The server blocks until motion completes (no intermediate feedback)
+See :doc:`custom_planner` for every limit and for the reasons a goal is rejected
+or aborted.
 
 C++ Example: Send a Trajectory
 -------------------------------
 
-This example follows the same pattern used by ``wmx_core_motion_node.cpp``
-in the workspace. It creates an action client, sends a trajectory goal, and
-waits for the result.
+The same move in C++. It reads the current position first, then sends the goal
+and waits for the result.
 
 .. code-block:: cpp
 
-   #include <memory>
+   #include <algorithm>
    #include <chrono>
+   #include <string>
+   #include <vector>
 
-   #include "rclcpp/rclcpp.hpp"
-   #include "rclcpp_action/rclcpp_action.hpp"
    #include "control_msgs/action/follow_joint_trajectory.hpp"
-   #include "trajectory_msgs/msg/joint_trajectory_point.hpp"
+   #include "rclcpp/rclcpp.hpp"
+   #include "rclcpp/wait_for_message.hpp"
+   #include "rclcpp_action/rclcpp_action.hpp"
+   #include "sensor_msgs/msg/joint_state.hpp"
 
    using FollowJointTrajectory = control_msgs::action::FollowJointTrajectory;
-   using GoalHandleFJT = rclcpp_action::ClientGoalHandle<FollowJointTrajectory>;
    using namespace std::chrono_literals;
 
-   int main(int argc, char **argv)
+   int main(int argc, char ** argv)
    {
      rclcpp::init(argc, argv);
      auto node = rclcpp::Node::make_shared("trajectory_client_cpp");
+     const std::vector<std::string> joints = {
+       "joint1", "joint2", "joint3", "joint4", "joint5", "joint6"};
+
+     // The trajectory must start from the current position
+     sensor_msgs::msg::JointState state;
+     if (!rclcpp::wait_for_message(state, node, "/joint_states", 5s)) {
+       RCLCPP_ERROR(node->get_logger(), "No /joint_states received");
+       return 1;
+     }
+     std::vector<double> start;
+     for (const auto & joint : joints) {
+       const auto it = std::find(state.name.begin(), state.name.end(), joint);
+       if (it == state.name.end()) {
+         RCLCPP_ERROR(node->get_logger(), "%s not in /joint_states", joint.c_str());
+         return 1;
+       }
+       start.push_back(state.position[it - state.name.begin()]);
+     }
+     std::vector<double> target = start;
+     target[0] += 0.2;  // joint1, +0.2 rad
 
      auto client = rclcpp_action::create_client<FollowJointTrajectory>(
-       node,
-       "/movensys_manipulator_arm_controller/follow_joint_trajectory"
-     );
-
-     // Wait for action server
+       node, "/movensys_manipulator_arm_controller/follow_joint_trajectory");
      if (!client->wait_for_action_server(10s)) {
        RCLCPP_ERROR(node->get_logger(), "Action server not available");
        return 1;
      }
 
-     // Build goal
-     auto goal = FollowJointTrajectory::Goal();
-     goal.trajectory.joint_names = {
-       "joint1", "joint2", "joint3", "joint4", "joint5", "joint6"
-     };
+     FollowJointTrajectory::Goal goal;
+     goal.trajectory.joint_names = joints;
+     goal.trajectory.points.resize(2);
+     goal.trajectory.points[0].positions = start;
+     goal.trajectory.points[0].time_from_start = rclcpp::Duration(0, 0);
+     goal.trajectory.points[1].positions = target;
+     goal.trajectory.points[1].time_from_start = rclcpp::Duration(3, 0);
 
-     // Start point
-     trajectory_msgs::msg::JointTrajectoryPoint start_pt;
-     start_pt.positions = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-     start_pt.time_from_start = rclcpp::Duration(0, 0);
+     auto goal_future = client->async_send_goal(goal);
+     if (rclcpp::spin_until_future_complete(node, goal_future) !=
+       rclcpp::FutureReturnCode::SUCCESS)
+     {
+       return 1;
+     }
+     auto goal_handle = goal_future.get();
+     if (!goal_handle) {
+       RCLCPP_ERROR(node->get_logger(), "Goal rejected");
+       return 1;
+     }
 
-     // Target point at 3 seconds
-     trajectory_msgs::msg::JointTrajectoryPoint target_pt;
-     target_pt.positions = {0.5, -0.3, 0.2, 0.0, 0.1, 0.0};
-     target_pt.time_from_start = rclcpp::Duration(3, 0);
-
-     goal.trajectory.points = {start_pt, target_pt};
-
-     RCLCPP_INFO(node->get_logger(), "Sending trajectory goal...");
-
-     auto send_goal_options =
-       rclcpp_action::Client<FollowJointTrajectory>::SendGoalOptions();
-     send_goal_options.result_callback =
-       [&node](const GoalHandleFJT::WrappedResult &result) {
-         if (result.result->error_code == 0) {
-           RCLCPP_INFO(node->get_logger(), "Trajectory executed successfully");
-         } else {
-           RCLCPP_ERROR(node->get_logger(), "Trajectory failed: error_code=%d",
-                        result.result->error_code);
-         }
-         rclcpp::shutdown();
-       };
-
-     client->async_send_goal(goal, send_goal_options);
-     rclcpp::spin(node);
+     auto result_future = client->async_get_result(goal_handle);
+     if (rclcpp::spin_until_future_complete(node, result_future) !=
+       rclcpp::FutureReturnCode::SUCCESS)
+     {
+       return 1;
+     }
+     const auto result = result_future.get().result;
+     if (result->error_code == FollowJointTrajectory::Result::SUCCESSFUL) {
+       RCLCPP_INFO(node->get_logger(), "Trajectory executed successfully");
+     } else {
+       RCLCPP_ERROR(
+         node->get_logger(), "Trajectory failed: %d %s",
+         result->error_code, result->error_string.c_str());
+     }
+     rclcpp::shutdown();
      return 0;
    }
 
@@ -323,7 +354,7 @@ To build this in your own package, add these dependencies to your
    <depend>rclcpp</depend>
    <depend>rclcpp_action</depend>
    <depend>control_msgs</depend>
-   <depend>trajectory_msgs</depend>
+   <depend>sensor_msgs</depend>
 
 And in ``CMakeLists.txt``:
 
@@ -332,18 +363,20 @@ And in ``CMakeLists.txt``:
    find_package(rclcpp REQUIRED)
    find_package(rclcpp_action REQUIRED)
    find_package(control_msgs REQUIRED)
-   find_package(trajectory_msgs REQUIRED)
+   find_package(sensor_msgs REQUIRED)
 
    add_executable(trajectory_client src/trajectory_client.cpp)
    ament_target_dependencies(trajectory_client
-     rclcpp rclcpp_action control_msgs trajectory_msgs)
+     rclcpp rclcpp_action control_msgs sensor_msgs)
+
+   install(TARGETS trajectory_client DESTINATION lib/${PROJECT_NAME})
 
 Python Example: Read Robot State
 ---------------------------------
 
 This example subscribes to ``/joint_states`` and prints the current joint
 positions. The ``joint_state_broadcaster`` node publishes this topic at 100 Hz
-with 8 values (6 joints + 2 gripper fingers).
+with the 6 arm joints. The CR3A config adds 2 gripper joints at the end.
 
 .. code-block:: python
 
@@ -363,9 +396,9 @@ with 8 values (6 joints + 2 gripper fingers).
            )
 
        def _callback(self, msg):
-           # msg.name: 8 names (joint1-6 + picker_1_joint, picker_2_joint)
-           # msg.position: 8 values in radians
-           # msg.velocity: 8 values in rad/s (gripper velocities are always 0.0)
+           # msg.name: joint1-6, plus picker_1_joint and picker_2_joint (CR3A)
+           # msg.position: arm joints in radians
+           # msg.velocity: arm joints in rad/s
            joint_positions = dict(zip(msg.name, msg.position))
            self.get_logger().info(
                f'Positions: ' +
@@ -388,24 +421,27 @@ with 8 values (6 joints + 2 gripper fingers).
 
 .. code-block:: bash
 
-   python3 joint_state_reader.py
+   wros python3 /home/admin/workspaces/movensys_ws/src/wmx-r2/joint_state_reader.py
 
-Expected output (values depend on current robot position):
+Expected output on a CR3A (values depend on current robot position):
 
 .. code-block:: text
 
    [joint_state_reader] Positions: joint1=0.0012, joint2=-0.3021, joint3=0.1500, joint4=0.0003, joint5=0.0998, joint6=-0.0001, picker_1_joint=0.0000, picker_2_joint=0.0000
 
-Python Example: Monitor Axis State and Control Gripper
--------------------------------------------------------
+Python Example: Check the Engine and Control the Gripper
+---------------------------------------------------------
 
-This example shows how to query the engine status, monitor detailed axis
-diagnostics, and control the gripper -- combining services and topics.
+This example queries the engine status, then closes and opens the gripper. Launch
+WMX R2 with ``use_gripper:=true``; without it ``/wmx/set_gripper`` does not
+exist. For live axis diagnostics, subscribe to ``/wmx/axes/status``.
 
 .. code-block:: python
 
    #!/usr/bin/env python3
    """Query engine status and control gripper."""
+
+   import time
 
    import rclpy
    from rclpy.node import Node
@@ -465,7 +501,7 @@ diagnostics, and control the gripper -- combining services and topics.
 
        # Close gripper, wait, then open
        controller.set_gripper(close=True)
-       import time; time.sleep(2.0)
+       time.sleep(2.0)
        controller.set_gripper(close=False)
 
        controller.destroy_node()
@@ -475,52 +511,41 @@ diagnostics, and control the gripper -- combining services and topics.
    if __name__ == '__main__':
        main()
 
-Using with MoveIt2 Python API
--------------------------------
+Python Example: Move with MoveIt2
+----------------------------------
 
-If MoveIt2 is installed and configured for your robot, you can use the
-``MoveGroupInterface`` to plan and execute trajectories. MoveIt2 internally
-sends goals to the same ``FollowJointTrajectory`` action server.
+When MoveIt2 is running (see :doc:`moveit2_integration`), call the
+``/wmx/moveit2/*`` services. MoveIt2 plans a collision-free path from the current
+position and sends it to the same ``FollowJointTrajectory`` action server.
 
 .. code-block:: python
 
    #!/usr/bin/env python3
-   """MoveIt2 Python example using moveit_py."""
+   """Move joints through the moveit2_api services."""
 
    import rclpy
    from rclpy.node import Node
+   from movensys_manipulator_moveit_config.srv import MoveJoints
 
 
    def main():
        rclpy.init()
        node = Node('moveit2_example')
-
-       # MoveIt2 Python bindings (moveit_py) require the MoveIt configuration
-       # package for your robot to be available.
-       #
-       # The typical workflow is:
-       # 1. Launch the WMX R2 manipulator nodes (provides /joint_states)
-       # 2. Launch MoveIt2 with your robot's config package
-       # 3. Use MoveGroupInterface to plan and execute
-       #
-       # Example using the MoveIt2 Python API:
-       #
-       #   from moveit.planning import MoveItPy
-       #   moveit = MoveItPy(node_name="moveit_py_node")
-       #   arm = moveit.get_planning_component("manipulator_arm")
-       #   arm.set_start_state_to_current_state()
-       #   arm.set_goal_state(configuration_name="home")
-       #   plan = arm.plan()
-       #   if plan:
-       #       arm.execute()
-
-       node.get_logger().info(
-           'MoveIt2 integration requires:\n'
-           '  1. WMX R2 manipulator nodes running\n'
-           '  2. MoveIt2 config package for your robot\n'
-           '  3. MoveIt2 move_group node running\n'
-           'See: ros2 launch <your_moveit_config> move_group.launch.py'
+       client = node.create_client(
+           MoveJoints, '/wmx/moveit2/relative_joint_movement'
        )
+       if not client.wait_for_service(timeout_sec=10.0):
+           node.get_logger().error('moveit2_api is not running')
+           return
+
+       request = MoveJoints.Request()
+       request.joint_names = ['joint1']
+       request.joint_values = [0.2]          # radians, relative
+       future = client.call_async(request)
+       rclpy.spin_until_future_complete(node, future)   # returns after the move
+
+       result = future.result()
+       node.get_logger().info(f'success={result.success} {result.message}')
 
        node.destroy_node()
        rclpy.shutdown()
@@ -529,10 +554,12 @@ sends goals to the same ``FollowJointTrajectory`` action server.
    if __name__ == '__main__':
        main()
 
-MoveIt2 handles trajectory planning, collision avoidance, and sends the
-result to the ``joint_trajectory_controller`` via the
-``FollowJointTrajectory`` action. See
-:doc:`moveit2_integration` for configuration details.
+The service types live in the manipulator container, so save this script in
+``~/workspaces/movensys_ws/src/movensys-manipulator`` and run it with ``mros``:
+
+.. code-block:: bash
+
+   mros python3 /home/admin/workspaces/movensys_ws/src/movensys-manipulator/moveit2_example.py
 
 Direct Axis Control
 --------------------
@@ -545,8 +572,11 @@ call the ``/wmx/axes/*`` services on ``wmx_core_motion_node``.
    **These are services, not topics.** Every one of them returns
    ``success`` and a per-axis ``message``, and every one of them is refused
    while a controller listed in ``motion_controllers`` is ``active``. Read
-   the response — a silent publish that does nothing is not a failure mode
-   here, but a ``success: false`` you ignored is.
+   the response: a refused command moves nothing.
+
+   Values are in **axis user units**, which come from the WMX parameter file.
+   For the arm files used with MoveIt2 one unit is **1 rad**; for the
+   ``*_deg.xml`` files it is 1 degree. See :ref:`other-axis-units`.
 
 .. code-block:: python
 
@@ -583,7 +613,7 @@ call the ``/wmx/axes/*`` services on ``wmx_core_motion_node``.
                )
            return response.success
 
-       def move_absolute(self, axes, targets, vel=5.0, acc=10.0, dec=10.0):
+       def move_absolute(self, axes, targets, vel=0.1, acc=0.5, dec=0.5):
            """Move to an absolute target, in axis user units."""
            req = StartAxesPose.Request()
            req.axis = axes
@@ -593,7 +623,7 @@ call the ``/wmx/axes/*`` services on ``wmx_core_motion_node``.
            req.dec = [dec] * len(axes)
            return self._call(self._pos, req)
 
-       def move_relative(self, axes, displacements, vel=5.0, acc=10.0, dec=10.0):
+       def move_relative(self, axes, displacements, vel=0.1, acc=0.5, dec=0.5):
            """Move by a displacement from wherever the axes are now."""
            req = StartAxesPose.Request()
            req.axis = axes
@@ -603,7 +633,7 @@ call the ``/wmx/axes/*`` services on ``wmx_core_motion_node``.
            req.dec = [dec] * len(axes)
            return self._call(self._mov, req)
 
-       def move_velocity(self, axes, velocities, acc=10.0, dec=10.0):
+       def move_velocity(self, axes, velocities, acc=0.5, dec=0.5):
            """Run at constant velocity until stopped. Sign selects direction."""
            req = StartAxesVelocity.Request()
            req.axis = axes
@@ -624,8 +654,9 @@ call the ``/wmx/axes/*`` services on ``wmx_core_motion_node``.
        rclpy.init()
        ctrl = DirectAxisControl()
 
-       ctrl.move_relative([0], [10.0])    # +10 user units on axis 0
-       ctrl.stop([0])
+       # +0.1 user units on axis 0 (0.1 rad with a radian parameter file).
+       # The call returns as soon as the move starts, not when it ends.
+       ctrl.move_relative([0], [0.1])
 
        ctrl.destroy_node()
        rclpy.shutdown()
@@ -638,16 +669,17 @@ Taking the axes from a controller
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 If these calls return ``success: false`` with a message about a controller,
-a motion controller is active and owns the axes. Deactivate it first:
+a motion controller is active and owns the axes. Deactivate **every** controller
+listed in ``motion_controllers``. The arm configs list two:
 
-.. code-block:: python
+.. code-block:: bash
 
-   from wmx_r2_message.srv import SetNodeState
+   wros ros2 service call /wmx/lifecycle/set_node_state wmx_r2_message/srv/SetNodeState \
+     '"{node_name: joint_trajectory_controller, transition: deactivate}"'
+   wros ros2 service call /wmx/lifecycle/set_node_state wmx_r2_message/srv/SetNodeState \
+     '"{node_name: joint_position_controller, transition: deactivate}"'
 
-   client = node.create_client(SetNodeState, '/wmx/lifecycle/set_node_state')
-   req = SetNodeState.Request()
-   req.node_name = 'joint_trajectory_controller'
-   req.transition = 'deactivate'
+Send the same calls with ``transition: activate`` to give the axes back.
 
 .. warning::
 
@@ -737,7 +769,6 @@ Steps to adapt
           joint_feedback_rate: 100         # Hz
           joint_name: ["joint1", "joint2", "joint3",
                        "joint4", "joint5", "joint6"]
-          gripper_joint_name: ["picker_1_joint", "picker_2_joint"]
           encoder_joint_topic: /joint_states
 
       joint_trajectory_controller:
@@ -746,6 +777,21 @@ Steps to adapt
           joint_name: ["joint1", "joint2", "joint3",
                        "joint4", "joint5", "joint6"]
           joint_trajectory_action: /my_robot_arm_controller/follow_joint_trajectory
+
+      joint_position_controller:           # MoveIt Servo stream
+        ros__parameters:
+          joint_axes: [0, 1, 2, 3, 4, 5]
+          joint_name: ["joint1", "joint2", "joint3",
+                       "joint4", "joint5", "joint6"]
+          joint_position_topic: /my_robot_arm_controller/joint_trajectory
+          max_velocity: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5]       # rad/s
+          max_acceleration: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5]   # rad/s^2
+
+      wmx_core_motion_node:
+        ros__parameters:
+          motion_controllers:              # these own the axes while active
+            - joint_trajectory_controller
+            - joint_position_controller
 
       wmx_lifecycle_manager_node:
         ros__parameters:
@@ -756,6 +802,11 @@ Steps to adapt
             - joint_state_broadcaster
             - joint_trajectory_controller
             - joint_position_controller
+
+   This shows the keys to change, not the whole file; keep the other keys from
+   the file you copied. If your robot has no gripper, remove the ``gripper_*``
+   keys and ``gripper_controller``. The ``cr5a``, ``ovr6048k1-v`` and
+   ``nachi_mz07`` configs are examples without a gripper.
 
    The XML path is **not** set in this YAML — it is passed to the launch file
    as ``wmx_param_file``, which injects it into the engine node as
@@ -773,7 +824,8 @@ Steps to adapt
 5. **Update URDF/SRDF** (if using MoveIt2) -- Create a MoveIt2 configuration
    package for your robot with the correct kinematics, joint limits, and
    collision geometry. ``joint_trajectory_action`` must match the controller
-   name in the MoveIt2 controllers YAML.
+   name in the MoveIt2 controllers YAML, and ``joint_position_topic`` must match
+   ``command_out_topic`` in the MoveIt Servo YAML.
 
 6. **Commission it** -- Verify the parameters, then run the low-speed
    single-axis procedure before any coordinated motion. See

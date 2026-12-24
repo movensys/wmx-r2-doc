@@ -273,6 +273,27 @@ html[data-theme="light"] {
     padding: 1rem;
 }
 
+/* Copy icon (sphinx-copybutton): always visible, not only on hover, so it is
+   easy to find and works on touch screens. */
+.highlight button.copybtn {
+    opacity: 0.7;
+}
+
+.highlight:hover button.copybtn,
+.highlight button.copybtn:focus-visible,
+.highlight button.copybtn.success {
+    opacity: 1;
+}
+
+.highlight button.copybtn:hover {
+    color: var(--movensys-green-dark);
+    border-color: var(--movensys-green);
+}
+
+.highlight button.copybtn:focus-visible {
+    outline: 2px solid var(--movensys-green);
+}
+
 code.literal {
     background-color: #f4f8f0;
     color: var(--movensys-gray-dark);
@@ -474,16 +495,6 @@ pre.mermaid > svg[id] {
     height: auto !important;
     display: block;
     margin: 0 auto;
-}
-
-/* ---------- Download buttons ---------- */
-/* sphinx-design's `.sd-btn` rounds its corners; keep the WMX3 download buttons
-   square so they read as a solid, clickable target. */
-a.sd-btn.wmx-download-btn {
-    border-radius: 0;
-    padding: 0.6rem 1.4rem;
-    font-weight: 600;
-    margin: 0.25rem 0 0.75rem;
 }
 
 /* ---------- Table of Contents: hide/show and drag to resize ----------
