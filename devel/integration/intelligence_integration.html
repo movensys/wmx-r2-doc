@@ -211,7 +211,7 @@ const runMermaid = async (rerun) => {
                                     // Apply zoom to the now-rendered diagram, matching
                                     // the decoration visible diagrams receive.
                                     if (true) {
-                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-b2c6d475-5672-4695-bca0-765b67413aa0]").select(function() {
+                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-a285bf60-a1c5-4cee-ba3f-be73da71f4c5]").select(function() {
                                             return this.querySelector("svg");
                                         }));
                                     }
@@ -237,7 +237,7 @@ const runMermaid = async (rerun) => {
     if (true) {
         const mermaids_to_add_zoom = 1 === -1 ? mermaids_active.length : 1;
         if(mermaids_to_add_zoom > 0) {
-            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-b2c6d475-5672-4695-bca0-765b67413aa0]").select(function() {
+            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-a285bf60-a1c5-4cee-ba3f-be73da71f4c5]").select(function() {
                 return this.querySelector("svg");
             });
             // Wait until every active (visible) diagram has rendered. Deferred
@@ -780,7 +780,7 @@ backend. It runs above a planning backend (MoveIt2) and calls the
 <section id="architecture">
 <h2>Architecture<a class="headerlink" href="#architecture" title="Link to this heading">#</a></h2>
 <figure class="align-default" id="id1">
-<pre data-zoom-id="id-b2c6d475-5672-4695-bca0-765b67413aa0" class="mermaid">
+<pre data-zoom-id="id-a285bf60-a1c5-4cee-ba3f-be73da71f4c5" class="mermaid">
         flowchart LR
     USER[&quot;Voice / text&lt;br/&gt;instruction&quot;]
     WHISPER[&quot;Whisper STT&quot;]
