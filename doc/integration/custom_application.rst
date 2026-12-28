@@ -341,16 +341,22 @@ and waits for the result.
      {
        return 1;
      }
-     const auto result = result_future.get().result;
-     if (result->error_code == FollowJointTrajectory::Result::SUCCESSFUL) {
+     const auto wrapped = result_future.get();
+     // A canceled goal also has error_code SUCCESSFUL, so check the result code
+     const bool succeeded =
+       wrapped.code == rclcpp_action::ResultCode::SUCCEEDED &&
+       wrapped.result->error_code == FollowJointTrajectory::Result::SUCCESSFUL;
+     if (succeeded) {
        RCLCPP_INFO(node->get_logger(), "Trajectory executed successfully");
+     } else if (wrapped.code == rclcpp_action::ResultCode::CANCELED) {
+       RCLCPP_WARN(node->get_logger(), "Trajectory canceled");
      } else {
        RCLCPP_ERROR(
          node->get_logger(), "Trajectory failed: %d %s",
-         result->error_code, result->error_string.c_str());
+         wrapped.result->error_code, wrapped.result->error_string.c_str());
      }
      rclcpp::shutdown();
-     return 0;
+     return succeeded ? 0 : 1;
    }
 
 To build this in your own package, add these dependencies to your
