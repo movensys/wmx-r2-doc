@@ -296,6 +296,12 @@ and waits for the result.
        RCLCPP_ERROR(node->get_logger(), "No /joint_states received");
        return 1;
      }
+     if (state.position.size() != state.name.size()) {
+       RCLCPP_ERROR(
+         node->get_logger(), "/joint_states has %zu names but %zu positions",
+         state.name.size(), state.position.size());
+       return 1;
+     }
      std::vector<double> start;
      for (const auto & joint : joints) {
        const auto it = std::find(state.name.begin(), state.name.end(), joint);

@@ -211,7 +211,7 @@ const runMermaid = async (rerun) => {
                                     // Apply zoom to the now-rendered diagram, matching
                                     // the decoration visible diagrams receive.
                                     if (true) {
-                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-8dec8698-1830-4ea8-9e42-9d5a0128be19]").select(function() {
+                                        addZoomToSvgs(d3.selectAll(".mermaid[data-zoom-id=id-dae6eb40-df06-40c2-a3a0-5f568cf2ccbb]").select(function() {
                                             return this.querySelector("svg");
                                         }));
                                     }
@@ -237,7 +237,7 @@ const runMermaid = async (rerun) => {
     if (true) {
         const mermaids_to_add_zoom = 1 === -1 ? mermaids_active.length : 1;
         if(mermaids_to_add_zoom > 0) {
-            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-8dec8698-1830-4ea8-9e42-9d5a0128be19]").select(function() {
+            var svgs = d3.selectAll(".mermaid[data-zoom-id=id-dae6eb40-df06-40c2-a3a0-5f568cf2ccbb]").select(function() {
                 return this.querySelector("svg");
             });
             // Wait until every active (visible) diagram has rendered. Deferred
@@ -787,7 +787,7 @@ EtherCAT.</p>
 <code class="docutils literal notranslate"><span class="pre">move_group</span></code> and <code class="docutils literal notranslate"><span class="pre">joint_trajectory_controller</span></code> (JTC). <strong>Live jogging</strong> goes
 through MoveIt Servo and <code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> (JPC).</p>
 <figure class="align-default" id="id2">
-<pre data-zoom-id="id-8dec8698-1830-4ea8-9e42-9d5a0128be19" class="mermaid">
+<pre data-zoom-id="id-dae6eb40-df06-40c2-a3a0-5f568cf2ccbb" class="mermaid">
         flowchart TB
     APP[&quot;Your application&quot;]
 
