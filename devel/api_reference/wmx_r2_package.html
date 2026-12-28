@@ -418,7 +418,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
-    <meta name="docbuild:last-update" content="Dec 24, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 28, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -1843,16 +1843,41 @@ not use. See <a class="reference internal" href="../try_your_robot/robot_paramet
 Oriental Motor OVR6048K1-V and the Nachi MZ07LF, without the gripper entries:
 all three arms are gripperless, so <code class="docutils literal notranslate"><span class="pre">gripper_controller</span></code> is not in
 <code class="docutils literal notranslate"><span class="pre">managed_nodes</span></code>. On a gripperless arm, drop <code class="docutils literal notranslate"><span class="pre">gripper_controller</span></code> from <code class="docutils literal notranslate"><span class="pre">managed_nodes</span></code> and
-leave <code class="docutils literal notranslate"><span class="pre">use_gripper</span></code> at <code class="docutils literal notranslate"><span class="pre">false</span></code>. The CR5A file sets <code class="docutils literal notranslate"><span class="pre">stop_deceleration</span></code>,
-<code class="docutils literal notranslate"><span class="pre">max_velocity</span></code> and <code class="docutils literal notranslate"><span class="pre">max_acceleration</span></code> to <code class="docutils literal notranslate"><span class="pre">1.0</span></code>.</p>
-<div class="admonition warning">
-<p class="admonition-title">Warning</p>
-<p>The OVR6048K1-V and Nachi MZ07LF files still use the old
-<code class="docutils literal notranslate"><span class="pre">joint_position_controller</span></code> keys (<code class="docutils literal notranslate"><span class="pre">joint_trajectory_topic</span></code>,
-<code class="docutils literal notranslate"><span class="pre">accel_ratio</span></code>, <code class="docutils literal notranslate"><span class="pre">default_velocity</span></code>, <code class="docutils literal notranslate"><span class="pre">min_step</span></code>). The node ignores them,
-so MoveIt Servo does not move these arms. Planned motion is not affected.
-To use Servo, replace the old keys with the ones in the CR3A example above,
-and set <code class="docutils literal notranslate"><span class="pre">max_velocity</span></code> and <code class="docutils literal notranslate"><span class="pre">max_acceleration</span></code> for your arm.</p>
+leave <code class="docutils literal notranslate"><span class="pre">use_gripper</span></code> at <code class="docutils literal notranslate"><span class="pre">false</span></code>.</p>
+<p>These files set lower MoveIt Servo limits than the CR3A. The values apply to
+every joint:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 22.0%" />
+<col style="width: 22.0%" />
+<col style="width: 22.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Robot</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">max_velocity</span></code> (rad/s)</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">max_acceleration</span></code> (rad/s²)</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">stop_deceleration</span></code> (rad/s²)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Dobot CR5A</p></td>
+<td><p>1.0</p></td>
+<td><p>1.0</p></td>
+<td><p>1.0</p></td>
+</tr>
+<tr class="row-odd"><td><p>Nachi MZ07LF</p></td>
+<td><p>1.0</p></td>
+<td><p>1.0</p></td>
+<td><p>1.0</p></td>
+</tr>
+<tr class="row-even"><td><p>Oriental Motor OVR6048K1-V</p></td>
+<td><p>0.5</p></td>
+<td><p>0.5</p></td>
+<td><p>1.0</p></td>
+</tr>
+</tbody>
+</table>
 </div>
 </section>
 <section id="diffbot-differential-config-yaml">
@@ -2068,7 +2093,7 @@ does not need the SDK and can be built anywhere.</p>
   <div class="movensys-footer__info">
     <p>&copy; 2026, MOVENSYS MOVENSYS. All rights reserved.</p>
     
-      <p>Last updated: Dec 24, 2026</p>
+      <p>Last updated: Dec 28, 2026</p>
     
   </div>
   <div class="movensys-footer__links">

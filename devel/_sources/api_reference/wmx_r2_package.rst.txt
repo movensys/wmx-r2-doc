@@ -933,17 +933,31 @@ cr3a_manipulator_config.yaml
 Oriental Motor OVR6048K1-V and the Nachi MZ07LF, without the gripper entries:
 all three arms are gripperless, so ``gripper_controller`` is not in
 ``managed_nodes``. On a gripperless arm, drop ``gripper_controller`` from ``managed_nodes`` and
-leave ``use_gripper`` at ``false``. The CR5A file sets ``stop_deceleration``,
-``max_velocity`` and ``max_acceleration`` to ``1.0``.
+leave ``use_gripper`` at ``false``.
 
-.. warning::
+These files set lower MoveIt Servo limits than the CR3A. The values apply to
+every joint:
 
-   The OVR6048K1-V and Nachi MZ07LF files still use the old
-   ``joint_position_controller`` keys (``joint_trajectory_topic``,
-   ``accel_ratio``, ``default_velocity``, ``min_step``). The node ignores them,
-   so MoveIt Servo does not move these arms. Planned motion is not affected.
-   To use Servo, replace the old keys with the ones in the CR3A example above,
-   and set ``max_velocity`` and ``max_acceleration`` for your arm.
+.. list-table::
+   :header-rows: 1
+   :widths: 34 22 22 22
+
+   * - Robot
+     - ``max_velocity`` (rad/s)
+     - ``max_acceleration`` (rad/s²)
+     - ``stop_deceleration`` (rad/s²)
+   * - Dobot CR5A
+     - 1.0
+     - 1.0
+     - 1.0
+   * - Nachi MZ07LF
+     - 1.0
+     - 1.0
+     - 1.0
+   * - Oriental Motor OVR6048K1-V
+     - 0.5
+     - 0.5
+     - 1.0
 
 diffbot_differential_config.yaml
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
