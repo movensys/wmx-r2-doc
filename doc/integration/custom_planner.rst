@@ -7,7 +7,8 @@ Overview
 The WMX R2 application supports any motion planner that can send
 trajectories via the standard ``FollowJointTrajectory`` action interface.
 This allows integration of custom planners without modifying the WMX R2
-nodes.
+nodes. A planner that computes its motion live can stream joint targets
+instead; see `Streaming Joint Targets`_.
 
 The architecture is:
 
@@ -29,7 +30,7 @@ The architecture is:
    │  - Validates trajectory (max 1000 points)                │
    │  - Converts to WMX3 CSplinePos command                   │
    │  - Executes via AdvancedMotion API                       │
-   │  - Blocks until complete, returns error_code             │
+   │  - Reports error_code when all axes are in position      │
    └──────────────────────────────────────────────────────────┘
                │
                ▼
@@ -49,19 +50,30 @@ that implements the following two-step pattern can control the robot:
    at ``/movensys_manipulator_arm_controller/follow_joint_trajectory``
    (``control_msgs/action/FollowJointTrajectory``)
 
-No other setup is required. The manipulator launch already starts the
-trajectory server, encoder publisher, and general control node.
+No other setup is required. ``wmx_r2_manipulator.launch.py`` already starts the
+trajectory controller, the joint state broadcaster and the general nodes.
+
+The same action server runs when you launch an arm through ``ros2_control``, so
+this page applies to both launches.
 
 Interface Requirements
 ----------------------
 
 The trajectory goal must contain:
 
-- ``trajectory.joint_names``: must match the robot configuration
-  (``["joint1", "joint2", "joint3", "joint4", "joint5", "joint6"]``)
+- ``trajectory.joint_names``: every joint in the robot configuration, once each
+  (``["joint1", "joint2", "joint3", "joint4", "joint5", "joint6"]``). The order
+  is free: positions are matched to axes by name.
 - ``trajectory.points[].positions``: target positions in radians for each
   waypoint (6 values per point)
 - ``trajectory.points[].time_from_start``: timestamp for each waypoint
+
+.. warning::
+
+   The first point must be the arm's **current** position. The controller does
+   not check it, and it does not check speed or acceleration either. A first
+   point far from the real position, or times that are too short, can make the
+   arm move very fast.
 
 Constraints and Limitations
 ----------------------------
@@ -76,8 +88,11 @@ source code:
    * - Constraint
      - Details
    * - Max waypoints
-     - **1000** per trajectory (``MAX_TRAJ_POINTS`` in source). Goals with
-       more points are aborted immediately.
+     - **1000** per trajectory (``kMaxTrajectoryPoints`` in source). Goals
+       with more points, or with none, are aborted with ``INVALID_GOAL``.
+   * - Joint names
+     - An unknown, repeated or missing joint aborts the goal with
+       ``INVALID_GOAL``.
    * - Min time interval
      - **1 ms** between the last two consecutive waypoints. If the final
        point is within 1 ms of the previous point, it is dropped.
@@ -90,19 +105,24 @@ source code:
        are logged but not used for motion -- the cubic spline interpolation
        is computed internally by WMX.
    * - Goal acceptance
-     - All goals are accepted unconditionally (``ACCEPT_AND_EXECUTE``).
-       No kinematic or collision validation is performed by the server.
+     - A goal is **rejected** if the controller is not ``active``, or if
+       another goal is still running after a 200 ms wait. Goals are not queued
+       and do not replace a running goal.
+   * - Free axes
+     - An accepted goal waits up to **1 s** until MoveIt Servo streaming has
+       stopped and every axis is idle. Otherwise it is aborted with
+       ``INVALID_GOAL`` and nothing moves.
+   * - Safety checks
+     - No kinematic, collision, speed or acceleration check is made. Your
+       planner must do this.
    * - Cancellation
-     - Supported. The execution loop checks ``is_canceling()`` each cycle and,
-       on cancel, stops the motion (``CoreMotion::Stop()`` then ``Wait()``)
-       and marks the goal canceled.
+     - Supported. The controller stops the axes and marks the goal canceled.
    * - Feedback
-     - No intermediate feedback is published. The server polls each axis's
-       ``inPos`` status every 10 ms until the trajectory completes or an
-       error occurs.
-   * - Concurrency
-     - The execute callback runs in a detached thread, but only one
-       trajectory can be executed at a time on the same set of axes.
+     - No intermediate feedback is published. The controller checks each axis's
+       ``inPos`` status every 10 ms until all axes are in position.
+   * - Errors
+     - The reason is in ``error_string``. ``error_code`` is ``INVALID_GOAL``
+       for a refused goal, or the WMX error code if the engine reports one.
 
 See :doc:`../api_reference/ros2_actions` for the complete action interface
 documentation.
@@ -119,7 +139,6 @@ result.
    #!/usr/bin/env python3
    """Custom planner example: generate and execute a multi-point trajectory."""
 
-   import math
    import rclpy
    from rclpy.action import ActionClient
    from rclpy.node import Node
@@ -149,9 +168,11 @@ result.
            )
 
        def _joint_cb(self, msg):
-           # Extract only the 6 arm joints (ignore gripper at indices 6, 7)
-           if len(msg.position) >= 6:
-               self._current_positions = list(msg.position[:6])
+           # Pick the arm joints by name. Some robots also publish gripper
+           # joints on this topic.
+           by_name = dict(zip(msg.name, msg.position))
+           if all(name in by_name for name in JOINT_NAMES):
+               self._current_positions = [by_name[n] for n in JOINT_NAMES]
 
        def wait_for_joint_state(self, timeout_sec=5.0):
            """Wait until we receive at least one joint state message."""
@@ -228,7 +249,8 @@ result.
                return True
            else:
                self.get_logger().error(
-                   f'Trajectory failed: error_code={result.error_code}'
+                   f'Trajectory failed: error_code={result.error_code} '
+                   f'{result.error_string}'
                )
                return False
 
@@ -264,6 +286,42 @@ result.
    This example moves real motors. No collision checking is performed --
    ensure the robot workspace is clear before running.
 
+Streaming Joint Targets
+-----------------------
+
+A planner that reacts live, such as a visual servoing loop or a learned policy,
+cannot send a finished trajectory. Stream to ``joint_position_controller``
+instead. This is the same input that MoveIt Servo uses.
+
+.. list-table::
+   :widths: 25 75
+
+   * - **Topic**
+     - ``/movensys_manipulator_arm_controller/joint_trajectory``
+       (``joint_position_topic``)
+   * - **Type**
+     - ``trajectory_msgs/msg/JointTrajectory``
+   * - **Rate**
+     - One message every ``publish_period`` (default 0.025 s, 40 Hz)
+   * - **Content**
+     - All joint names and one point with ``positions`` in radians. Fill in
+       ``velocities`` too: without them the controller uses zero, so the arm
+       slows down at every point.
+
+- Only the **last** point of each message is used, and its time stamp is
+  ignored.
+- Speed and acceleration are limited per joint by ``max_velocity`` and
+  ``max_acceleration`` in the robot's YAML file.
+- If no message arrives for ``stream_timeout`` (default 0.1 s), the arm slows
+  down and stops.
+- While a ``FollowJointTrajectory`` goal runs, streamed messages are ignored. A
+  new goal stops a running stream at once.
+- Use one source at a time. Do not stream while MoveIt Servo is sending
+  commands.
+
+Start the stream from the current joint position and move away from it in small
+steps. Neither input checks for collisions.
+
 Standalone Axis Control
 -----------------------
 
@@ -287,12 +345,12 @@ These bypass the action server and drive the motors through
 .. important::
 
    They are **mutually exclusive with a running controller.** While
-   ``joint_trajectory_controller``, ``joint_position_controller``, or
-   ``differential_drive_controller`` is ``active``, every one of these except
-   ``stop`` answers ``success: false``. If your planner drives the axes
-   directly, do not also run the trajectory controller — either deactivate it
-   through ``/wmx/lifecycle/set_node_state``, or drop it from
-   ``managed_nodes`` in the config YAML.
+   any controller listed in ``motion_controllers`` is ``active``, every one of
+   these except ``stop`` answers ``success: false``. For an arm that is **both**
+   ``joint_trajectory_controller`` and ``joint_position_controller``. If your
+   planner drives the axes directly, deactivate both through
+   ``/wmx/lifecycle/set_node_state``, or drop them from ``managed_nodes`` in
+   the config YAML.
 
 See :doc:`custom_application` for Python examples using direct axis control,
 and :doc:`../api_reference/ros2_services` for every field and the startup

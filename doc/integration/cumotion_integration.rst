@@ -7,8 +7,9 @@ Overview
 NVIDIA Isaac cuMotion provides GPU-accelerated trajectory planning as an
 alternative to the default MoveIt2 OMPL planners. It plugs into MoveIt2 as the
 planning pipeline, so the rest of the stack is unchanged: planned trajectories
-still flow through the ``moveit2_api`` services and execute on the WMX
-``joint_trajectory_controller``. cuMotion is provided by the
+still come from the ``moveit2_api`` services and execute on the WMX
+``joint_trajectory_controller``. OMPL stays loaded as a second pipeline.
+cuMotion is provided by the
 ``movensys_manipulator_isaac_ros_config`` package in the
 `movensys-manipulator <https://github.com/movensys/movensys-manipulator>`_
 repository.
@@ -20,7 +21,7 @@ Prerequisites
 - Isaac ROS prerequisites (see the
   `Isaac ROS getting-started guide <https://nvidia-isaac-ros.github.io/getting_started/index.html>`_)
 - The ``movensys-manipulator`` container built with an Isaac ROS image, i.e.
-  ``MOVENSYS_ROS_VERSION=isaac-ros_4.1`` or ``isaac-ros_3.2``
+  ``MOVENSYS_ROS_VERSION=isaac-ros_4.1`` (Jazzy) or ``isaac-ros_3.2`` (Humble)
 - For Isaac Sim scenes, the
   `movensys-simulation <https://github.com/movensys/movensys-simulation>`_ repo
 
@@ -42,7 +43,8 @@ Running cuMotion
 
 Commands run through the ``mros`` container helper.
 
-**Real robot:**
+**Real robot:** start WMX R2 first, exactly as in :doc:`moveit2_integration`
+(step 1), then:
 
 .. code-block:: bash
 
@@ -53,8 +55,11 @@ Commands run through the ``mros`` container helper.
    # Run a trajectory
    mros ros2 launch movensys_manipulator_moveit_config trajectory_test.launch.py
 
-**Simulation / hardware-in-the-loop:** start the simulator bridge first and add
-``use_sim_time:=true`` to each command:
+**Hardware-in-the-loop (HIL):** start WMX R2 with ``use_sim_time:=true`` on the
+WMX3 simulation platform, then run the two commands above with
+``use_sim_time:=true``. Do not start ``sim_bridge``.
+
+**Simulation:** WMX R2 is not used. The simulator bridge takes its place:
 
 .. code-block:: bash
 
@@ -65,24 +70,31 @@ Commands run through the ``mros`` container helper.
         use_sim_time:=true
 
 Add ``rsp:=false`` when the robot description is already published by Gazebo
-or by ``ros2_control``.
+or by ``ros2_control``. ``trajectory_test.launch.py`` has waypoints for
+``dobot_cr3a`` and ``dobot_cr5a`` only.
 
 Obstacle Avoidance (Nvblox)
 ---------------------------
 
 For collision-aware planning against a live depth reconstruction, use the
-combined cuMotion + Nvblox launch together with the obstacle-avoidance demo:
+combined cuMotion + Nvblox launch together with the obstacle-avoidance demo. It
+starts cuMotion itself, so do not run ``isaac_cumotion.launch.py`` as well:
 
 .. code-block:: bash
 
    mros ros2 launch movensys_manipulator_isaac_ros_config \
-        isaac_cumotion_nvblox.launch.py use_sim_time:=true
+        isaac_cumotion_nvblox.launch.py
    mros ros2 launch movensys_manipulator_moveit_config \
-        obstacle_avoidance.launch.py use_sim_time:=true
+        obstacle_avoidance.launch.py
+
+Start WMX R2 (HIL, real) or ``sim_bridge`` (simulation) first, as above, and add
+``use_sim_time:=true`` to both commands in simulation and HIL. The Nvblox and
+obstacle-avoidance configuration is for ``dobot_cr3a`` only.
 
 Additional Isaac ROS launch files include ``isaac_apriltag.launch.py``,
-``isaac_nvblox.launch.py``, and ``isaac_cumotion_apriltag.launch.py`` for the
-AprilTag and combined perception scenarios.
+``isaac_nvblox.launch.py``, and ``isaac_cumotion_apriltag.launch.py`` (cuMotion
+and AprilTag in one launch). To combine AprilTag with obstacle avoidance, run
+``isaac_cumotion_nvblox.launch.py`` and ``isaac_apriltag.launch.py`` together.
 
 cuMotion vs. MoveIt2 OMPL
 -------------------------
@@ -94,7 +106,7 @@ cuMotion vs. MoveIt2 OMPL
    * - Aspect
      - cuMotion
    * - Planning pipeline
-     - GPU-accelerated planner that replaces OMPL inside MoveIt2
+     - GPU-accelerated default planner inside MoveIt2, in place of OMPL
    * - Execution
      - Same ``moveit2_api`` services and WMX ``joint_trajectory_controller``
    * - Best for

@@ -69,6 +69,8 @@ Components
    * - **Qdrant vector DB**
      - Long-term memory / retrieval for the language model
        (``MEMORY_*`` settings)
+   * - **Embedding server** (TEI)
+     - Turns text into vectors for the memory. Starts together with Qdrant
    * - **Arize Phoenix** (optional)
      - Tracing and observability for model calls (``PHOENIX_*`` settings)
    * - **ROS2 bridge** (``movensys_vlm/ros2_node.py``)
@@ -112,9 +114,18 @@ interfaces:
    * - ``/image_top/*`` and ``/image_hand/*``
      - subscribe
      - RGB, depth, and camera info for the VLM and UI
-   * - ``/piece_1``, ``/piece_2``, ``/dice``, ``/yolo_*``
+   * - ``/wmx/moveit2/eef_pose``, ``/wmx/moveit2/eef_rpy``
      - subscribe
-     - Detected object poses from the YOLO detectors
+     - Live end-effector pose for the UI
+   * - ``/board``, ``/piece_1``, ``/piece_2``, ``/dice``
+     - subscribe
+     - Object poses (``geometry_msgs/Pose``)
+   * - ``/yolo_dice_detector/dice_number``
+     - subscribe
+     - Number on the dice (``std_msgs/Int32``)
+   * - ``/yolo_dice_detector/debug_image``, ``/yolo_cube_detector/debug_image``
+     - subscribe
+     - Detector debug images for the UI
 
 The custom service types (``GetEefPose``, ``MovePose``, ``MoveJoints``) come
 from the ``movensys_manipulator_moveit_config`` package.
@@ -128,7 +139,8 @@ The FastAPI service exposes (among others):
   ``GET /api/vlm/memory``, ``POST /api/whisper/transcribe``
 - **Motion** — ``POST /api/move/absolute_cartesian_base``,
   ``/api/move/relative_cartesian_base``, ``/api/move/relative_cartesian_tool``,
-  ``/api/move/joint_absolute``, ``/api/move/joint_relative``,
+  ``/api/move/absolute_joint_pose``, ``/api/move/joint_absolute``,
+  ``/api/move/joint_relative``,
   ``POST /api/services/gripper``
 - **State streams** — WebSocket endpoints under ``/api/stream/*`` for
   end-effector pose, joint states, and camera feeds
@@ -158,6 +170,9 @@ Movensys Intelligence runs as a set of Docker Compose services.
    * - ``vectordb`` (Qdrant)
      - 6333
      - Long-term vector memory
+   * - ``embed`` (TEI)
+     - 9020
+     - Text embeddings for the vector memory
    * - ``movensys_robopoly``
      - 7999
      - The Robopoly sample application
@@ -165,14 +180,21 @@ Movensys Intelligence runs as a set of Docker Compose services.
      - 6006
      - LLM trace UI
 
-.. important::
+.. note::
 
-   Local model weights must already be under ``movensys_vlm/models/`` —
-   Gemma 4 E2B/E4B, Whisper large-v3, and the embedding model. Nothing is
-   downloaded for you.
+   Each service downloads its model from Hugging Face into
+   ``movensys_vlm/models/`` on the first start, so the first start needs
+   internet access and takes longer. Later starts reuse the files. The models
+   are set in ``movensys_vlm/docker/.env``: Gemma 4 E4B for the VLM, Whisper
+   large-v3 (large-v3-turbo in OpenVINO format on Intel), and
+   multilingual-e5-small for the embeddings.
 
-Set the accelerator and architecture, then bring the stack up **in this
-order** — each service depends on the one before it:
+The ROS 2 bridge must use the same ``ROS_DISTRO``, ``ROS_DOMAIN_ID`` and
+``RMW_IMPLEMENTATION`` as WMX R2 and the manipulator container. It also builds
+its service types from ``movensys-manipulator``, so clone that repository to
+``~/workspaces/movensys_ws/src/movensys-manipulator`` first.
+
+Set the accelerator and architecture, then start the services:
 
 .. code-block:: bash
 
@@ -181,10 +203,10 @@ order** — each service depends on the one before it:
 
    cd ~/workspaces/movensys-intelligence/movensys_vlm/docker
 
-   # 1. Serve the VLM/LLM with vLLM
+   # 1. Serve the VLM/LLM with vLLM (not on Intel Panther Lake, see below)
    COMPOSE_PROFILES=$XPU_CORE docker compose -f vllm.yaml up -d --build
 
-   # 2. Vector-DB memory (profile is CPU_ARCH, not XPU_CORE)
+   # 2. Vector-DB memory and embeddings (profile is CPU_ARCH, not XPU_CORE)
    COMPOSE_PROFILES=$CPU_ARCH docker compose -f vectordb.yaml up -d --build
 
    # 3. Speech-to-text
@@ -193,16 +215,18 @@ order** — each service depends on the one before it:
    # 4. The FastAPI service and ROS2 bridge
    COMPOSE_PROFILES=$XPU_CORE docker compose -f movensys_vlm.yaml up -d --build
 
-Intel Panther Lake builds vLLM on a separate path:
+On Intel Panther Lake, vLLM does not run in Docker. Replace step 1 with these
+scripts, which build and run vLLM on the host. The other steps are the same:
 
 .. code-block:: bash
 
    cd ~/workspaces/movensys-intelligence/movensys_vlm/docker
-   ./vllm-intel-build.sh
-   ./vllm-intel-run.sh
+   ./vllm-intel-build.sh     # once
+   ./vllm-intel-run.sh       # keeps running in this terminal
 
-Wait until the vLLM container logs ``application startup complete`` before
-sending requests. A pick-and-place example is included in the repository:
+Wait until vLLM logs ``application startup complete`` before sending requests.
+A pick-and-place example is included in the repository. **It moves the arm**, and
+its positions are for the CR3A Robopoly setup:
 
 .. code-block:: bash
 

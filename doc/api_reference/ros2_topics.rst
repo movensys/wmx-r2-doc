@@ -36,6 +36,10 @@ Topic summary
      - pub / sub
      - ``std_msgs/msg/Bool``
      - ``joint_trajectory_controller`` / ``joint_position_controller``
+   * - ``/joint_position_controller/stream_active``
+     - pub / sub
+     - ``std_msgs/msg/Bool``
+     - ``joint_position_controller`` / ``joint_trajectory_controller``
    * - ``/servo_node/delta_joint_cmds``
      - pub
      - ``control_msgs/msg/JointJog``
@@ -95,8 +99,9 @@ Where the data flows
        MG -->|"FollowJointTrajectory (action)"| JTC
        SV -->|"/…/joint_trajectory"| JPC
        JTC -->|"StartCSplinePos"| WMX
-       JPC -->|"StartLinearIntplPos"| WMX
+       JPC -->|"cyclic buffer"| WMX
        JTC -.->|"/moveit2_trajectory/execution_active"| JPC
+       JPC -.->|"/joint_position_controller/stream_active"| JTC
        JTC -.->|"/servo_node/delta_joint_cmds (zero)"| SV
        WMX -->|"encoder"| JSB
        JSB -->|"/joint_states"| RSP
@@ -228,12 +233,31 @@ between them is the following error.
    wros ros2 topic echo /wmx/axes/status --once
    wros ros2 topic echo /wmx/axes/status --field amp_alarm
 
+.. _controller-arbitration:
+
 Controller arbitration topics
 -----------------------------
 
 ``joint_trajectory_controller`` (planned motion) and
 ``joint_position_controller`` (streamed servo motion) can command the same
-axes, so they interlock over two topics.
+axes. Only one may move them at a time. They agree through two latched topics:
+
+- **Planned motion wins.** When a ``move_group`` goal starts,
+  ``joint_position_controller`` stops its stream at once.
+- **The planned goal waits for the axes to be free.** Before it starts,
+  ``joint_trajectory_controller`` waits up to **1 s** until the stream is
+  closed and every axis is idle. If that does not happen, it aborts the goal
+  with ``INVALID_GOAL`` and nothing moves.
+- **No motion starts on a busy axis.** ``joint_position_controller`` does not
+  open a stream while any axis is still moving. It tries again on the next
+  Servo message, so right after a planned goal the first few Servo messages
+  can be skipped.
+
+.. code-block:: bash
+
+   # See who owns the axes right now
+   wros ros2 topic echo /moveit2_trajectory/execution_active --once
+   wros ros2 topic echo /joint_position_controller/stream_active --once
 
 /moveit2_trajectory/execution_active
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -251,12 +275,28 @@ axes, so they interlock over two topics.
    * - **Subscribed by**
      - ``joint_position_controller``
 
-``true`` for the duration of a planned goal. While it holds,
-``joint_position_controller`` drops every incoming streamed trajectory.
+``true`` while a planned goal runs. When it turns ``true``,
+``joint_position_controller`` stops an open stream right away (no smooth
+stop) and ignores every Servo message until it turns ``false`` again.
 
-The latch is one-directional: a servo motion already in flight is **not**
-preempted when a planned goal starts. Pause MoveIt Servo, or accept that the
-first goal wins the race, if both can be commanded at once.
+/joint_position_controller/stream_active
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+   :widths: 28 72
+
+   * - **Type**
+     - ``std_msgs/msg/Bool``
+   * - **QoS**
+     - **transient_local**, depth 1 — latched
+   * - **Published by**
+     - ``joint_position_controller``
+   * - **Subscribed by**
+     - ``joint_trajectory_controller``
+
+``true`` while ``joint_position_controller`` owns the axes: from the moment
+it opens a stream until the stream has stopped and closed. A planned goal
+waits for ``false`` before it moves the arm.
 
 /servo_node/delta_joint_cmds
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -278,23 +318,28 @@ Streamed trajectory input
    * - **Type**
      - ``trajectory_msgs/msg/JointTrajectory``
    * - **Parameter**
-     - ``joint_trajectory_topic``
+     - ``joint_position_topic`` (``joint_trajectory_topic`` in older
+       releases)
    * - **QoS**
-     - default, depth 1
+     - default, depth 10
 
-The streaming path from MoveIt Servo into
-``joint_position_controller``. **Only the last point of each message is
-used** — this is a streaming target, not a queued trajectory.
+The streaming path from MoveIt Servo into ``joint_position_controller``.
+**Only the last point of each message is used** — this is a target to follow,
+not a trajectory to queue.
 
-Per axis the node computes ``velocity = |target − posCmd| / dt`` and
-``acc = dec = velocity / (accel_ratio · dt)``, where ``dt`` is the point's
-``time_from_start``. Because each axis gets its own velocity for a shared
-``dt``, ``StartLinearIntplPos`` makes every axis arrive at the same instant.
+Each message becomes a 25 ms segment that the node writes into a WMX3 cyclic
+buffer, one position per engine cycle. The node keeps a small amount of motion
+queued ahead, limits speed and acceleration per joint, and adds a smooth stop
+when messages stop arriving. See
+:ref:`joint_position_controller <joint-position-controller>` in
+:doc:`wmx_r2_package` for the parameters.
 
-The step is measured against the **commanded** position, not the encoder, so
-following error does not feed back into the next command. Messages whose
-largest per-axis step is below ``min_step`` are dropped, which keeps servo
-jitter from restarting an interpolation every cycle.
+.. warning::
+
+   If your YAML still uses the old name ``joint_trajectory_topic``, the node
+   ignores it and listens on ``/joint_position_topic/no_param``. Servo then
+   moves nothing and no error is shown. Rename the key to
+   ``joint_position_topic``.
 
 Differential drive topics
 -------------------------
