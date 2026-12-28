@@ -153,6 +153,7 @@ the ``FollowJointTrajectory`` action server. It reads the current position from
    import rclpy
    from rclpy.action import ActionClient
    from rclpy.node import Node
+   from action_msgs.msg import GoalStatus
    from builtin_interfaces.msg import Duration
    from control_msgs.action import FollowJointTrajectory
    from sensor_msgs.msg import JointState
@@ -214,8 +215,14 @@ the ``FollowJointTrajectory`` action server. It reads the current position from
 
            result_future = goal_handle.get_result_async()
            rclpy.spin_until_future_complete(self, result_future)
-           result = result_future.result().result
-           if result.error_code != FollowJointTrajectory.Result.SUCCESSFUL:
+           response = result_future.result()
+           result = response.result
+           # A canceled goal also has error_code SUCCESSFUL, so check the status
+           if response.status == GoalStatus.STATUS_CANCELED:
+               self.get_logger().warning('Trajectory canceled')
+               return False
+           if (response.status != GoalStatus.STATUS_SUCCEEDED or
+                   result.error_code != FollowJointTrajectory.Result.SUCCESSFUL):
                self.get_logger().error(
                    f'Failed: {result.error_code} {result.error_string}'
                )
